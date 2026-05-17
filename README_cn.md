@@ -106,7 +106,6 @@ MarketForecastingAgents
 ├── targets.json               # 标的配置（指数、个股、ETF）
 ├── targets_validator.py       # 研报覆盖率校验脚本
 ├── .gitignore
-├── LICENSE                    # AGPL-3.0
 ├── README.md                  # 英文文档
 └── README_cn.md               # 本文件（中文文档）
 ```
@@ -245,6 +244,6 @@ python targets_validator.py <report.md> [--targets <targets.json>]
 
 本项目生成的研报仅供参考，不构成任何投资建议。金融市场存在固有风险，投资需谨慎，请务必进行独立判断。
 
-## 许可证
+## 版权声明
 
-本项目采用 [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE) 开源许可证。
+© 2025–2026 MarketForecastingAgents 贡献者。保留所有权利。

@@ -24,7 +24,6 @@ MarketForecastingAgents/
 ├── targets.json               # 标的配置（指数、个股、ETF）
 ├── targets_validator.py       # 研报覆盖率校验脚本
 ├── .gitignore
-├── LICENSE                    # AGPL-3.0
 ├── README.md                  # 英文文档
 └── README_cn.md               # 中文文档
 ```
@@ -35,7 +34,6 @@ MarketForecastingAgents/
 - **IDE**：TRAE CN SOLO 模式
 - **MCP 服务器**：通过 `uvx`（Python）和 `npx`（Node.js）安装
 - **数据源**：Longport API、AKShare、TuShare、同花顺、东方财富、Yahoo Finance
-- **许可证**：AGPL-3.0
 
 ## 智能体架构
 

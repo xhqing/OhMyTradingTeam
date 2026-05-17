@@ -24,7 +24,6 @@ MarketForecastingAgents/
 ├── targets.json               # Target configuration (indices, stocks, ETFs)
 ├── targets_validator.py       # Report coverage validation script
 ├── .gitignore
-├── LICENSE                    # AGPL-3.0
 ├── README.md                  # English documentation
 └── README_cn.md               # Chinese documentation
 ```
@@ -35,7 +34,6 @@ MarketForecastingAgents/
 - **IDE**: TRAE CN with SOLO mode
 - **MCP Servers**: Installed via `uvx` (Python) and `npx` (Node.js)
 - **Data Sources**: Longport API, AKShare, TuShare, Tonghuashun, Dongfang Caifu, Yahoo Finance
-- **License**: AGPL-3.0
 
 ## Agent Architecture
 
