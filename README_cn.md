@@ -11,7 +11,7 @@
 - **多智能体协作**：整合三位专业投资智能体——Livermore（趋势跟踪）、Buffett（价值投资）、Cathie Wood（颠覆式创新），各自拥有独特的分析哲学，提供多视角市场评估。
 - **全市场覆盖**：支持 A 股（上交所/深交所）、港股（港交所）、美股（纽交所/纳斯达克），包括指数、个股和 ETF。
 - **实时数据集成**：连接多个 MCP（模型上下文协议）服务器，获取实时行情、财务报表、技术指标、板块资金流向和研报数据。
-- **自动化校验**：内置 `targets_validator.py` 确保生成的研报完整覆盖所有配置标的，零遗漏。
+- **自动化校验**：内置 `targets_validator.py` 确保生成的研报完整覆盖所有配置标的，`price_checker.py` 确保所有标的价格数据准确合理，零遗漏、零价格错误。
 - **灵活的标的配置**：所有分析标的通过 `targets.json` 统一管理，可随时增删改。
 
 ***
@@ -59,25 +59,42 @@
 ┌──────────────────────────────────────────────────────────────────┐
 │  步骤 2：收集实时数据                                              │
 │  每个智能体使用 MCP 工具和 WebSearch 收集最新数据                    │
+│  ⚠️ 每个智能体必须返回每个标的的最新价格                             │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  步骤 3：多智能体讨论                                              │
+│  步骤 3：构建参考价格                                              │
+│  SOLO Agent 收集三个智能体的价格，交叉验证后                        │
+│  保存至 reference_prices.json                                    │
+│  缺失价格必须通过 WebSearch 补充                                   │
+└──────────────────────────┬───────────────────────────────────────┘
+                           │
+                           ▼
+┌──────────────────────────────────────────────────────────────────┐
+│  步骤 4：多智能体讨论                                              │
 │  4 个智能体共同讨论，为每个标的生成概率加权的                         │
-│  情景预测                                                         │
+│  情景预测（价格必须来源于 reference_prices.json）                   │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  步骤 4：合并并保存报告                                            │
+│  步骤 5：合并并保存报告                                            │
 │  SOLO Agent 将所有输出合并为 Markdown 报告                         │
 │  保存到 chatHistory/                                              │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  步骤 5：校验覆盖率                                               │
+│  步骤 6：校验价格                                                 │
+│  SOLO Agent 运行 price_checker.py                                │
+│  若退出码 = 1 → 返回步骤 3 修正价格                                │
+│  若退出码 = 0 → 继续                                              │
+└──────────────────────────┬───────────────────────────────────────┘
+                           │
+                           ▼
+┌──────────────────────────────────────────────────────────────────┐
+│  步骤 7：校验覆盖率                                               │
 │  SOLO Agent 运行 targets_validator.py                            │
 │  若退出码 = 1 → 返回步骤 1 重新执行                               │
 │  若退出码 = 0 → 完成 ✓                                            │
@@ -105,6 +122,8 @@ MarketForecastingAgents
 │   └── ...
 ├── targets.json               # 标的配置（指数、个股、ETF）
 ├── targets_validator.py       # 研报覆盖率校验脚本
+├── price_checker.py           # 研报价格校验脚本
+├── reference_prices.json      # 价格校验参考价格（由 SOLO Agent 生成）
 ├── .gitignore
 ├── README.md                  # 英文文档
 └── README_cn.md               # 本文件（中文文档）
@@ -158,28 +177,57 @@ MarketForecastingAgents
 
 ***
 
-## 研报校验（targets\_validator.py）
+## 研报校验
+
+### 覆盖率校验（targets\_validator.py）
 
 `targets_validator.py` 脚本用于校验生成的研报是否完整覆盖 `targets.json` 中定义的所有标的。
 
-### 用法
+#### 用法
 
 ```bash
 python targets_validator.py <report.md> [--targets <targets.json>]
 ```
 
-### 功能说明
+#### 功能说明
 
 1. 从 `targets.json` 提取所有有效标的（`name` 和 `code` 均非空的条目）
 2. 在研报 Markdown 中逐一搜索每个标的的名称或代码
 3. 输出：遗漏标的列表、覆盖率统计
 
-### 退出码
+#### 退出码
 
 | 退出码 | 含义        |
 | --- | --------- |
 | `0` | 全部覆盖，无遗漏  |
 | `1` | 存在遗漏或多余标的 |
+
+### 价格校验（price\_checker.py）
+
+`price_checker.py` 脚本用于校验研报中每个标的的当前价格是否完整且合理，防止价格编造或估算错误。
+
+#### 用法
+
+```bash
+python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference_prices.json>] [--deviation <百分比>]
+```
+
+#### 功能说明
+
+1. 从 `targets.json` 提取所有有效标的
+2. 在研报 Markdown 中提取每个标的的"当前价格"字段
+3. 检查四类问题：
+   - **价格缺失** — 报告中未找到该标的的当前价格
+   - **价格为零** — 价格为0或负数
+   - **基本面异常** — 价格低于该市场最低合理阈值
+   - **偏差异常** — 报告价格与 `reference_prices.json` 偏差超过阈值（默认50%）
+
+#### 退出码
+
+| 退出码 | 含义            |
+| --- | ------------- |
+| `0` | 所有价格数据完整且合理   |
+| `1` | 存在缺失或异常价格     |
 
 ***
 
@@ -188,7 +236,7 @@ python targets_validator.py <report.md> [--targets <targets.json>]
 ### 前置条件
 
 - [TRAE CN](https://www.trae.com.cn/) IDE（需支持 SOLO 模式）
-- Python 3.10+（用于运行 `targets_validator.py`）
+- Python 3.10+（用于运行 `targets_validator.py` 和 `price_checker.py`）
 - [uv](https://github.com/astral-sh/uv)（用于通过 `uvx` 安装 MCP 服务器）
 - [Node.js](https://nodejs.org/)（用于通过 `npx` 安装 MCP 服务器）
 - 可选：[Longport](https://longportapp.com/) 账户（用于获取港股/美股实时数据）
@@ -215,10 +263,12 @@ python targets_validator.py <report.md> [--targets <targets.json>]
 
 ```PlainText
 1、你和 @Livermore @Buffett @CathieWood 一起学习这个目录(/path/to/MarketForecastingAgents/chatHistory/)中的金融市场分析逻辑和回答框架。
-2、你们4个智能体(@Livermore @Buffett @CathieWood @SOLO Agent)一起利用 MCP 工具或 WebSearch 技能搜索尽可能多的最新数据和信息。
-3、你们4个智能体(@Livermore @Buffett @CathieWood @SOLO Agent)商量探讨后给出一份截止今天当前时刻的接下来半年这个文件(/path/to/MarketForecastingAgents/targets.json)中提到的所有标的的走势预判，分别给出以下每个选项的概率值和每个选项的价格运行区间并说明理由，选项：1、震荡偏强；2、震荡偏弱；3、震荡上行；4、震荡下行；5、直接上行；6、直接下行。
-4、你把你们4个智能体(@Livermore @Buffett @CathieWood @SOLO Agent)的输出内容进行综合分析，把综合分析的结果保存在 Markdown 文档(文中内容一定要体现出走势预判的时间段是未来半年！)中并把这个文档存放在这个目录(/path/to/MarketForecastingAgents/chatHistory/)中。 
-5、最后由你来进行目标数校验：运行这个Py文件(/path/to/MarketForecastingAgents/targets_validator.py)，运行后若退出码为1则重新执行步骤1-5直到退出码为0为止。
+2、你们4个智能体(@Livermore @Buffett @CathieWood @SOLO Agent)一起利用 MCP 工具或 WebSearch 技能搜索尽可能多的最新数据和信息。⚠️每个智能体必须返回每个标的的最新价格，缺失任何标的的价格数据即为失败。
+3、你（SOLO Agent）收集三个投资智能体返回的最新价格，交叉验证后保存至 reference_prices.json（格式：{"000001.SH": 4152, "00700.HK": 460, ...}）。若某标的价格三个智能体均未返回，你必须通过 WebSearch 搜索补充后方可继续。
+4、你们4个智能体(@Livermore @Buffett @CathieWood @SOLO Agent)商量探讨后给出一份截止今天当前时刻的接下来半年这个文件(/path/to/MarketForecastingAgents/targets.json)中提到的所有标的的走势预判，分别给出以下每个选项的概率值和每个选项的价格运行区间并说明理由，选项：1、震荡偏强；2、震荡偏弱；3、震荡上行；4、震荡下行；5、直接上行；6、直接下行。⚠️报告中所有价格必须来源于 reference_prices.json，禁止凭记忆估算或自行填充。
+5、你把你们4个智能体(@Livermore @Buffett @CathieWood @SOLO Agent)的输出内容进行综合分析，把综合分析的结果保存在 Markdown 文档(文中内容一定要体现出走势预判的时间段是未来半年！)中并把这个文档存放在这个目录(/path/to/MarketForecastingAgents/chatHistory/)中。
+6、由你来进行价格校验：运行这个Py文件(/path/to/MarketForecastingAgents/price_checker.py)，运行后若退出码为1则返回步骤3修正价格问题直到退出码为0为止。
+7、最后由你来进行目标数校验：运行这个Py文件(/path/to/MarketForecastingAgents/targets_validator.py)，运行后若退出码为1则重新执行步骤1-7直到退出码为0为止。
 ```
 
 > **重要提示**：请将 `/path/to/MarketForecastingAgents/` 替换为你系统上的实际绝对路径。
