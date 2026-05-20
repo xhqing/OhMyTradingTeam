@@ -23,6 +23,8 @@ MarketForecastingAgents/
 ├── chatHistory/               # 生成的研报和聊天记录
 ├── targets.json               # 标的配置（指数、个股、ETF）
 ├── targets_validator.py       # 研报覆盖率校验脚本
+├── price_checker.py           # 研报价格校验脚本
+├── reference_prices.json      # 价格校验参考价格（由 SOLO Agent 生成）
 ├── .gitignore
 ├── README.md                  # 英文文档
 └── README_cn.md               # 中文文档
@@ -30,7 +32,7 @@ MarketForecastingAgents/
 
 ## 技术栈
 
-- **运行时**：Python 3.10+（用于 `targets_validator.py`）
+- **运行时**：Python 3.10+（用于 `targets_validator.py`、`price_checker.py`）
 - **IDE**：TRAE CN SOLO 模式
 - **MCP 服务器**：通过 `uvx`（Python）和 `npx`（Node.js）安装
 - **数据源**：Longport API、AKShare、TuShare、同花顺、东方财富、Yahoo Finance
@@ -47,10 +49,12 @@ MarketForecastingAgents/
 ## 工作流程
 
 1. **学习历史聊天记录** — 所有智能体学习 `chatHistory/` 中的历史分析模式
-2. **收集实时数据** — 每个智能体使用 MCP 工具和 WebSearch 收集最新数据
-3. **多智能体讨论** — 4 个智能体共同讨论，为每个标的生成概率加权的情景预测
-4. **合并并保存报告** — SOLO Agent 将所有输出合并为 Markdown 报告，保存到 `chatHistory/`
-5. **校验覆盖率** — SOLO Agent 运行 `targets_validator.py`；若退出码为 1，则返回步骤 1 重新执行
+2. **收集实时数据** — 每个智能体使用 MCP 工具和 WebSearch 收集最新数据。**关键要求：每个智能体必须返回每个标的的最新价格，缺失任何标的的价格数据即为失败。**
+3. **构建参考价格** — SOLO Agent 收集三个智能体返回的最新价格，交叉验证后保存至 `reference_prices.json`（格式：`{"000001.SH": 4152, "00700.HK": 460, ...}`）。若某标的价格三个智能体均未返回，SOLO Agent 必须通过 WebSearch 搜索补充后方可继续。
+4. **多智能体讨论** — 4 个智能体共同讨论，为每个标的生成概率加权的情景预测。报告中所有价格必须来源于 `reference_prices.json`。
+5. **合并并保存报告** — SOLO Agent 将所有输出合并为 Markdown 报告，保存到 `chatHistory/`
+6. **校验价格** — SOLO Agent 运行 `price_checker.py`；若退出码为 1，则修正价格问题后返回步骤 3
+7. **校验覆盖率** — SOLO Agent 运行 `targets_validator.py`；若退出码为 1，则返回步骤 1 重新执行
 
 ## 走势预判情景
 
@@ -94,6 +98,8 @@ MarketForecastingAgents/
 
 ## 校验脚本
 
+### 覆盖率校验
+
 ```bash
 python targets_validator.py <report.md> [--targets <targets.json>]
 ```
@@ -103,9 +109,26 @@ python targets_validator.py <report.md> [--targets <targets.json>]
 
 脚本从 `targets.json` 中提取所有有效标的（`name` 和 `code` 均非空的条目），然后在研报 Markdown 中逐一搜索每个标的的名称或代码。
 
+### 价格校验
+
+```bash
+python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference_prices.json>] [--deviation <百分比>]
+```
+
+- 退出码 `0`：所有标的价格数据完整且合理
+- 退出码 `1`：存在缺失或异常价格
+
+脚本检查以下四类问题：
+1. **价格缺失** — 报告中存在该标的但未找到"当前价格"字段
+2. **价格为零** — 价格为0或负数
+3. **基本面异常** — 价格低于该市场最低合理阈值（如 A 股 < 1 元，港股大盘股 < 历史价格30%）
+4. **偏差异常** — 报告价格与 `reference_prices.json` 偏差超过阈值（默认50%）
+
+`reference_prices.json` 文件由 SOLO Agent 在工作流步骤 3 中生成，包含所有标的的最新价格。这是防止价格编造的关键机制——报告中所有价格必须可追溯到实时数据。
+
 ## 代码规范
 
-- `targets_validator.py` 使用 Python 3.10+ 类型提示（如 `list[dict]` 而非 `List[Dict]`）
+- `targets_validator.py` 和 `price_checker.py` 使用 Python 3.10+ 类型提示（如 `list[dict]` 而非 `List[Dict]`）
 - 脚本读取文件时使用 `encoding="utf-8"` 以正确处理中文字符
 - 股票代码变体会被匹配检查（如 `00700.HK` 同时匹配 `00700`；`688981.SH` 同时匹配 `688981`）
 - 报告以 Markdown 文件保存至 `chatHistory/`，命名格式如 `全市场走势预判_YYYYMMDD.md`
@@ -123,6 +146,8 @@ MCP 服务器配置在 `.trae/mcp.json` 中（已 git 忽略）。使用 `.trae/
 
 - 禁止提交 `.trae/mcp.json` — 其中包含 API 密钥和令牌
 - 禁止编造市场数据 — 所有价格数据必须基于真实最新数据
+- **每个标的的当前价格必须来源于 `reference_prices.json`** — 禁止凭记忆估算或自行填充
+- **每个子智能体必须返回每个标的的最新价格** — 缺失价格数据即为失败条件
 - 每个预判判断必须有明确的依据和证据
 - 每条交易建议必须给出止损位，无任何例外
 - 当市场方向不明确时，必须建议观望，不可强行给出方向
@@ -145,7 +170,9 @@ MCP 服务器配置在 `.trae/mcp.json` 中（已 git 忽略）。使用 `.trae/
 ## 关键文件说明
 
 - `targets.json` — 所有分析标的的中央配置文件
-- `targets_validator.py` — 确保报告覆盖完整性的校验脚本
+- `targets_validator.py` — 确保报告覆盖完整性的校验脚本（所有标的均已覆盖）
+- `price_checker.py` — 确保报告价格准确性的校验脚本（所有价格完整且合理）
+- `reference_prices.json` — 所有标的的最新价格，由 SOLO Agent 生成，作为价格唯一真相源
 - `agents_info/Livermore_info.md` — Livermore 智能体完整提示词（趋势跟踪分析）
 - `agents_info/Buffet_info.md` — Buffett 智能体完整提示词（价值投资分析）
 - `agents_info/CathieWood_info.md` — Cathie Wood 智能体完整提示词（创新投资分析）
