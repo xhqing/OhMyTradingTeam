@@ -217,7 +217,7 @@ python targets_validator.py <report.md> [--targets <targets.json>]
 1、你和 @Livermore @Buffett @CathieWood 一起学习这个目录(/path/to/MarketForecastingAgents/chatHistory/)中的金融市场分析逻辑和回答框架。
 2、你们4个智能体(@Livermore @Buffett @CathieWood @SOLO Agent)一起利用 MCP 工具或 WebSearch 技能搜索尽可能多的最新数据和信息。
 3、你们4个智能体(@Livermore @Buffett @CathieWood @SOLO Agent)商量探讨后给出一份截止今天当前时刻的接下来半年这个文件(/path/to/MarketForecastingAgents/targets.json)中提到的所有标的的走势预判，分别给出以下每个选项的概率值和每个选项的价格运行区间并说明理由，选项：1、震荡偏强；2、震荡偏弱；3、震荡上行；4、震荡下行；5、直接上行；6、直接下行。
-4、你把你们4个智能体(@Livermore @Buffett @CathieWood @SOLO Agent)的输出内容进行综合分析，把综合分析的结果保存在 Markdown 文档中并把这个文档存放在这个目录(/path/to/MarketForecastingAgents/chatHistory/)中。 
+4、你把你们4个智能体(@Livermore @Buffett @CathieWood @SOLO Agent)的输出内容进行综合分析，把综合分析的结果保存在 Markdown 文档(文中内容一定要体现出走势预判的时间段是未来半年！)中并把这个文档存放在这个目录(/path/to/MarketForecastingAgents/chatHistory/)中。 
 5、最后由你来进行目标数校验：运行这个Py文件(/path/to/MarketForecastingAgents/targets_validator.py)，运行后若退出码为1则重新执行步骤1-5直到退出码为0为止。
 ```
 
@@ -247,3 +247,7 @@ python targets_validator.py <report.md> [--targets <targets.json>]
 ## 版权声明
 
 © 2025–2026 MarketForecastingAgents 贡献者。保留所有权利。
+
+## 许可证
+
+本项目采用 GNU Affero General Public License v3.0（AGPL-3.0）。有关详细条款，请参阅仓库根目录中的 `LICENSE` 文件。
