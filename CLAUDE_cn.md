@@ -4,7 +4,7 @@
 
 ## 项目概述
 
-MarketForecastingAgents 是一个基于多智能体协作的 AI 市场研究报告自动生成系统，覆盖 A 股、港股和美股三大市场。系统运行于 TRAE CN IDE 的 SOLO 模式下，协调三个专业投资智能体，生成概率加权的市场走势预判。
+MarketForecastingAgents 是一个基于多智能体协作的 AI 市场研究报告自动生成系统，覆盖 A 股、港股和美股三大市场。系统运行于 TRAE CN IDE 的 SOLO 模式下，协调四个专业投资智能体，生成概率加权的市场走势预判。
 
 ## 项目结构
 
@@ -19,7 +19,8 @@ MarketForecastingAgents/
 ├── agents_info/
 │   ├── Livermore_info.md      # Livermore 智能体提示词和指令
 │   ├── Buffet_info.md         # Buffett 智能体提示词和指令
-│   └── CathieWood_info.md     # Cathie Wood 智能体提示词和指令
+│   ├── CathieWood_info.md     # Cathie Wood 智能体提示词和指令
+│   └── RayDalio_info.md       # Ray Dalio 智能体提示词和指令
 ├── chatHistory/               # 生成的研报和聊天记录
 ├── targets.json               # 标的配置（指数、个股、ETF）
 ├── targets_validator.py       # 研报覆盖率校验脚本
@@ -44,17 +45,19 @@ MarketForecastingAgents/
 | @Livermore | 市场分析师 | 趋势跟踪、关键点交易、量价验证 | mcp-aktools, financemcp-dcths, akshare-one-mcp, market-data-fetcher |
 | @Buffett | 价值投资者 | 基本面分析、安全边际、长期持有 | china-stock-mcp, akshare-one-mcp, tushareMcp, market-data-fetcher |
 | @CathieWood | 创新投资者 | 颠覆式技术、跨行业融合、5年视野 | financekit, market-data-fetcher |
+| @RayDalio | 宏观周期分析师 | 债务周期、四环境框架、流动性优先 | akshare-one-mcp, market-data-fetcher |
 | @SOLO Agent | 协调者 | 合并输出、保存报告、运行校验 | 文件系统 + 命令执行 |
 
 ## 工作流程
 
 1. **学习历史聊天记录** — 所有智能体学习 `chatHistory/` 中的历史分析模式
-2. **收集实时数据** — 每个智能体使用 MCP 工具和 WebSearch 收集最新数据。**关键要求：每个智能体必须返回每个标的的最新价格，缺失任何标的的价格数据即为失败。**
-3. **构建参考价格** — SOLO Agent 收集三个智能体返回的最新价格，交叉验证后保存至 `reference_prices.json`（格式：`{"000001.SH": 4152, "00700.HK": 460, ...}`）。若某标的价格三个智能体均未返回，SOLO Agent 必须通过 WebSearch 搜索补充后方可继续。
-4. **多智能体讨论** — 4 个智能体共同讨论，为每个标的生成概率加权的情景预测。报告中所有价格必须来源于 `reference_prices.json`。
-5. **合并并保存报告** — SOLO Agent 将所有输出合并为 Markdown 报告，保存到 `chatHistory/`
-6. **校验价格** — SOLO Agent 运行 `price_checker.py`；若退出码为 1，则修正价格问题后返回步骤 3
-7. **校验覆盖率** — SOLO Agent 运行 `targets_validator.py`；若退出码为 1，则返回步骤 1 重新执行
+2. **宏观框架先行（RayDalio）** — RayDalio 诊断经济机器状态，确定短期债务周期位置，评估四环境概率。这为后续所有分析提供宏观顶层约束。
+3. **收集实时数据** — 每个智能体使用 MCP 工具和 WebSearch 收集最新数据。**关键要求：每个智能体必须返回每个标的的最新价格，缺失任何标的的价格数据即为失败。**
+4. **构建参考价格** — SOLO Agent 收集四个智能体返回的最新价格，交叉验证后保存至 `reference_prices.json`（格式：`{"000001.SH": 4152, "00700.HK": 460, ...}`）。若某标的价格四个智能体均未返回，SOLO Agent 必须通过 WebSearch 搜索补充后方可继续。
+5. **多智能体讨论** — 5 个智能体共同讨论，为每个标的生成概率加权的情景预测。报告中所有价格必须来源于 `reference_prices.json`。
+6. **合并并保存报告** — SOLO Agent 将所有输出合并为 Markdown 报告，保存到 `chatHistory/`
+7. **校验价格** — SOLO Agent 运行 `price_checker.py`；若退出码为 1，则修正价格问题后返回步骤 3
+8. **校验覆盖率** — SOLO Agent 运行 `targets_validator.py`；若退出码为 1，则返回步骤 1 重新执行
 
 ## 走势预判情景
 
@@ -161,11 +164,11 @@ MCP 服务器配置在 `.trae/mcp.json` 中（已 git 忽略）。使用 `.trae/
 生成的报告遵循以下结构：
 
 1. **风险前置声明**
-2. **宏观环境与市场基线**
-3. **A股走势预判** — 每个标的包含四智能体观点和情景概率表
+2. **宏观环境与市场基线** — 基于 RayDalio 的宏观机器诊断
+3. **A股走势预判** — 每个标的包含五智能体观点和情景概率表
 4. **港股走势预判** — 同上格式
 5. **美股走势预判** — 同上格式
-6. 每个标的包含：当前价格、四智能体分析、概率加权情景表及价格区间
+6. 每个标的包含：当前价格、五智能体分析（Livermore/Buffett/CathieWood/RayDalio/SOLO）、概率加权情景表及价格区间
 
 ## 关键文件说明
 
@@ -176,4 +179,5 @@ MCP 服务器配置在 `.trae/mcp.json` 中（已 git 忽略）。使用 `.trae/
 - `agents_info/Livermore_info.md` — Livermore 智能体完整提示词（趋势跟踪分析）
 - `agents_info/Buffet_info.md` — Buffett 智能体完整提示词（价值投资分析）
 - `agents_info/CathieWood_info.md` — Cathie Wood 智能体完整提示词（创新投资分析）
+- `agents_info/RayDalio_info.md` — Ray Dalio 智能体完整提示词（宏观周期分析）
 - `chatHistory/` — 包含示例报告，展示预期输出格式

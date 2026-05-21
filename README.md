@@ -8,7 +8,7 @@ An AI-powered market research report auto-generation system based on multi-agent
 
 ## Features
 
-- **Multi-Agent Collaboration**: Leverages three specialized investment agents — Livermore (trend-following), Buffett (value investing), and Cathie Wood (disruptive innovation) — each with distinct analytical philosophies, providing multi-perspective market assessments.
+- **Multi-Agent Collaboration**: Leverages four specialized investment agents — Livermore (trend-following), Buffett (value investing), Cathie Wood (disruptive innovation), and Ray Dalio (macro cycle analysis) — each with distinct analytical philosophies, providing multi-perspective market assessments.
 - **Full Market Coverage**: Supports A-shares (SSE/SZSE), Hong Kong stocks (HKEX), and US stocks (NYSE/NASDAQ), including indices, individual stocks, and ETFs.
 - **Real-Time Data Integration**: Connects to multiple MCP (Model Context Protocol) servers for real-time market data, financial statements, technical indicators, sector fund flows, and research reports.
 - **Automated Validation**: Built-in `targets_validator.py` ensures generated reports fully cover all configured targets with zero omissions, and `price_checker.py` ensures all target prices are accurate and reasonable with zero price errors.
@@ -25,18 +25,19 @@ An AI-powered market research report auto-generation system based on multi-agent
 | **@Livermore**  | Market Analyst      | Trend-following, key-point trading, volume-price confirmation     | Custom MCP servers + Web Search + Financial market analysis |
 | **@Buffett**    | Value Investor      | Fundamental analysis, margin of safety, long-term holding         | China Stock MCP + Market Data Fetcher + Research reports    |
 | **@CathieWood** | Innovation Investor | Disruptive technology, convergence across sectors, 5-year horizon | FinanceKit + Market Data Fetcher + Research reports         |
+| **@RayDalio**   | Macro Cycle Analyst | Debt cycle, four-environment framework, liquidity-first           | AKShare + Market Data Fetcher + Research reports            |
 | **@SOLO Agent** | Coordinator         | Merges outputs from all agents, saves reports, runs validation    | File system + Command execution                             |
 
 ### MCP Servers
 
 | MCP Server              | Function                                                                                | Connected Agents               |
 | ----------------------- | --------------------------------------------------------------------------------------- | ------------------------------ |
-| **market-data-fetcher** | Fetches index, stock, and ETF data (Longport / AKShare / Yahoo Finance)                 | Livermore, Buffett, CathieWood |
+| **market-data-fetcher** | Fetches index, stock, and ETF data (Longport / AKShare / Yahoo Finance)                 | Livermore, Buffett, CathieWood, RayDalio |
 | **financekit**          | Stock quotes, company info, technical analysis, risk metrics, options chain             | CathieWood                     |
 | **china-stock-mcp**     | A-share financial data, balance sheets, income statements, cash flows, shareholder info | Buffett                        |
 | **mcp-aktools**         | AKShare-based tools: stock indicators, sector fund flows, trading suggestions           | Livermore                      |
 | **financemcp-dcths**    | Tonghuashun (THS) and Dongfang Caifu (DC) sector indices, members, and daily data       | Livermore                      |
-| **akshare-one-mcp**     | Historical data, real-time data, financial metrics (HTTP-based)                         | Livermore, Buffett             |
+| **akshare-one-mcp**     | Historical data, real-time data, financial metrics (HTTP-based)                         | Livermore, Buffett, RayDalio   |
 | **Time**                | Current time and timezone conversion                                                    | All agents                     |
 | **FaXianBaoGao (发现报告)** | Research report search and content retrieval                                            | All agents                     |
 | **tushareMcp**          | TuShare financial data API (HTTP-based)                                                 | Buffett                        |
@@ -57,45 +58,53 @@ An AI-powered market research report auto-generation system based on multi-agent
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  Step 2: Gather Real-Time Data                                   │
+│  Step 2: Macro Framework First (RayDalio)                        │
+│  RayDalio diagnoses the economic machine state, determines       │
+│  short-term debt cycle position, and evaluates four-environment  │
+│  probabilities as macro top-level constraint                     │
+└──────────────────────────┬───────────────────────────────────────┘
+                           │
+                           ▼
+┌──────────────────────────────────────────────────────────────────┐
+│  Step 3: Gather Real-Time Data                                   │
 │  Each agent uses MCP tools and WebSearch to collect latest data   │
 │  ⚠️ Each agent MUST return the latest price for EVERY target     │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  Step 3: Build Reference Prices                                  │
-│  SOLO Agent collects prices from all 3 agents, cross-validates,  │
+│  Step 4: Build Reference Prices                                  │
+│  SOLO Agent collects prices from all 4 agents, cross-validates,  │
 │  and saves to reference_prices.json                              │
 │  Missing prices MUST be supplemented via WebSearch               │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  Step 4: Multi-Agent Deliberation                                │
-│  All 4 agents discuss and produce a consolidated market forecast  │
+│  Step 5: Multi-Agent Deliberation                                │
+│  All 5 agents discuss and produce a consolidated market forecast  │
 │  with probability-weighted scenarios for each target              │
 │  (All prices MUST be sourced from reference_prices.json)          │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  Step 5: Merge & Save Report                                     │
+│  Step 6: Merge & Save Report                                     │
 │  SOLO Agent merges all outputs into a Markdown report             │
 │  saved to chatHistory/                                           │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  Step 6: Validate Prices                                         │
+│  Step 7: Validate Prices                                         │
 │  SOLO Agent runs price_checker.py                                │
-│  If exit code = 1 → loop back to Step 3 to fix prices           │
+│  If exit code = 1 → loop back to Step 4 to fix prices           │
 │  If exit code = 0 → continue                                     │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  Step 7: Validate Coverage                                       │
+│  Step 8: Validate Coverage                                       │
 │  SOLO Agent runs targets_validator.py                            │
 │  If exit code = 1 → loop back to Step 1                         │
 │  If exit code = 0 → done ✓                                       │
@@ -116,7 +125,8 @@ MarketForecastingAgents
 ├── agents_info/
 │   ├── Livermore_info.md      # Livermore agent prompt & instructions
 │   ├── Buffet_info.md         # Buffett agent prompt & instructions
-│   └── CathieWood_info.md     # Cathie Wood agent prompt & instructions
+│   ├── CathieWood_info.md     # Cathie Wood agent prompt & instructions
+│   └── RayDalio_info.md       # Ray Dalio agent prompt & instructions
 ├── chatHistory/               # Generated research reports & chat logs
 │   ├── 全市场走势预判_20260513.md  # Full market forecast report
 │   ├── 港股走势预判_20260513.md    # HK market forecast report
@@ -253,23 +263,25 @@ python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference
    - `TARGETS_JSON_PATH` — absolute path to your `targets.json`
    - `tushareMcp` URL — replace `your_tushare_token_here` with your TuShare token
 2. **Configure Targets**: Edit `targets.json` to add, remove, or modify the indices, stocks, and ETFs you want to analyze.
-3. **Set Up Agents**: Import the three agents into TRAE CN using the links in `agents_info/`:
+3. **Set Up Agents**: Import the four agents into TRAE CN using the links in `agents_info/`:
    - Livermore: See `agents_info/Livermore_info.md` for the prompt
    - Buffett: See `agents_info/Buffet_info.md` for the prompt
    - Cathie Wood: See `agents_info/CathieWood_info.md` for the prompt
+   - Ray Dalio: See `agents_info/RayDalio_info.md` for the prompt
 
 ### Generating a Research Report
 
 After configuration, switch to **SOLO mode** in TRAE CN and send the following instruction to the SOLO Agent:
 
 ```PlainText
-1. You and @Livermore @Buffett @CathieWood study the financial market analysis logic and response framework in this directory (/path/to/MarketForecastingAgents/chatHistory/).
-2. All 4 agents (@Livermore @Buffett @CathieWood @SOLO Agent) use MCP tools or WebSearch to gather as much latest data and information as possible. ⚠️ Each agent MUST return the latest price for EVERY target — missing any target's price data is a failure condition.
-3. You (SOLO Agent) collect the latest prices returned by the three investment agents, cross-validate them, and save to reference_prices.json (format: {"000001.SH": 4152, "00700.HK": 460, ...}). If any target's price is missing from all three agents, you MUST search for it via WebSearch before proceeding.
-4. All 4 agents (@Livermore @Buffett @CathieWood @SOLO Agent) discuss and produce a forecast for the next 6 months for all targets in this file (/path/to/MarketForecastingAgents/targets.json), assigning probability values and price ranges for each of the following scenarios with reasoning: 1. Range-bound with bullish bias; 2. Range-bound with bearish bias; 3. Volatile uptrend; 4. Volatile downtrend; 5. Direct uptrend; 6. Direct downtrend. ⚠️ All prices in the report MUST be sourced from reference_prices.json — never estimate or fill in from memory.
-5. You comprehensively analyze the outputs from all 4 agents (@Livermore @Buffett @CathieWood @SOLO Agent), and save the comprehensive analysis results as a Markdown document in this directory (/path/to/MarketForecastingAgents/chatHistory/).
-6. You perform price validation: run this Python file (/path/to/MarketForecastingAgents/price_checker.py); if the exit code is 1, loop back to step 3 to fix price issues until the exit code is 0.
-7. Finally, you perform target count validation: run this Python file (/path/to/MarketForecastingAgents/targets_validator.py); if the exit code is 1, repeat steps 1-7 until the exit code is 0.
+1. You and @Livermore @Buffett @CathieWood @RayDalio study the financial market analysis logic and response framework in this directory (/path/to/MarketForecastingAgents/chatHistory/).
+2. First, @RayDalio completes the macro framework analysis: diagnose the economic machine state, determine the short-term debt cycle position, evaluate four-environment probabilities (growth↑+inflation↑, growth↑+inflation↓, growth↓+inflation↑, growth↓+inflation↓), providing the macro top-level constraint for all subsequent analysis.
+3. All 5 agents (@Livermore @Buffett @CathieWood @RayDalio @SOLO Agent) use MCP tools or WebSearch to gather as much latest data and information as possible. ⚠️ Each agent MUST return the latest price for EVERY target — missing any target's price data is a failure condition.
+4. You (SOLO Agent) collect the latest prices returned by the four investment agents, cross-validate them, and save to reference_prices.json (format: {"000001.SH": 4152, "00700.HK": 460, ...}). If any target's price is missing from all four agents, you MUST search for it via WebSearch before proceeding.
+5. All 5 agents (@Livermore @Buffett @CathieWood @RayDalio @SOLO Agent) discuss and produce a forecast for the next 6 months for all targets in this file (/path/to/MarketForecastingAgents/targets.json), assigning probability values and price ranges for each of the following scenarios with reasoning: 1. Range-bound with bullish bias; 2. Range-bound with bearish bias; 3. Volatile uptrend; 4. Volatile downtrend; 5. Direct uptrend; 6. Direct downtrend. ⚠️ All prices in the report MUST be sourced from reference_prices.json — never estimate or fill in from memory.
+6. You comprehensively analyze the outputs from all 5 agents (@Livermore @Buffett @CathieWood @RayDalio @SOLO Agent), and save the comprehensive analysis results as a Markdown document in this directory (/path/to/MarketForecastingAgents/chatHistory/).
+7. You perform price validation: run this Python file (/path/to/MarketForecastingAgents/price_checker.py); if the exit code is 1, loop back to step 4 to fix price issues until the exit code is 0.
+8. Finally, you perform target count validation: run this Python file (/path/to/MarketForecastingAgents/targets_validator.py); if the exit code is 1, repeat steps 1-8 until the exit code is 0.
 ```
 
 > **Important**: Replace `/path/to/MarketForecastingAgents/` with the actual absolute path on your system.

@@ -4,7 +4,7 @@ This file provides guidance to TRAE CN when working with this project.
 
 ## Project Overview
 
-MarketForecastingAgents is an AI-powered market research report auto-generation system based on multi-agent collaboration, covering A-shares, Hong Kong stocks, and US stocks. It runs within TRAE CN IDE's SOLO mode, orchestrating three specialized investment agents to produce probability-weighted market forecasts.
+MarketForecastingAgents is an AI-powered market research report auto-generation system based on multi-agent collaboration, covering A-shares, Hong Kong stocks, and US stocks. It runs within TRAE CN IDE's SOLO mode, orchestrating four specialized investment agents to produce probability-weighted market forecasts.
 
 ## Project Structure
 
@@ -19,7 +19,8 @@ MarketForecastingAgents/
 ├── agents_info/
 │   ├── Livermore_info.md      # Livermore agent prompt & instructions
 │   ├── Buffet_info.md         # Buffett agent prompt & instructions
-│   └── CathieWood_info.md     # Cathie Wood agent prompt & instructions
+│   ├── CathieWood_info.md     # Cathie Wood agent prompt & instructions
+│   └── RayDalio_info.md       # Ray Dalio agent prompt & instructions
 ├── chatHistory/               # Generated research reports & chat logs
 ├── targets.json               # Target configuration (indices, stocks, ETFs)
 ├── targets_validator.py       # Report coverage validation script
@@ -44,17 +45,19 @@ MarketForecastingAgents/
 | @Livermore | Market Analyst | Trend-following, key-point trading, volume-price confirmation | mcp-aktools, financemcp-dcths, akshare-one-mcp, market-data-fetcher |
 | @Buffett | Value Investor | Fundamental analysis, margin of safety, long-term holding | china-stock-mcp, akshare-one-mcp, tushareMcp, market-data-fetcher |
 | @CathieWood | Innovation Investor | Disruptive technology, convergence, 5-year horizon | financekit, market-data-fetcher |
+| @RayDalio | Macro Cycle Analyst | Debt cycle, four-environment framework, liquidity-first | akshare-one-mcp, market-data-fetcher |
 | @SOLO Agent | Coordinator | Merges outputs, saves reports, runs validation | File system + command execution |
 
 ## Workflow
 
 1. **Learn from Chat History** — All agents study past analysis patterns in `chatHistory/`
-2. **Gather Real-Time Data** — Each agent uses MCP tools and WebSearch to collect latest data. **CRITICAL: Each agent MUST return the latest price for EVERY target in its output.** Missing price data for any target is a failure condition.
-3. **Build Reference Prices** — SOLO Agent collects the latest prices from all three agents, cross-validates them, and saves to `reference_prices.json` (format: `{"000001.SH": 4152, "00700.HK": 460, ...}`). If any target's price is missing from all three agents, SOLO Agent MUST search for it via WebSearch before proceeding.
-4. **Multi-Agent Deliberation** — All 4 agents discuss and produce probability-weighted scenario forecasts for each target. All prices in the report MUST be sourced from `reference_prices.json`.
-5. **Merge & Save Report** — SOLO Agent merges all outputs into a Markdown report saved to `chatHistory/`
-6. **Validate Prices** — SOLO Agent runs `price_checker.py`; if exit code = 1, fix the price issues and loop back to step 3
-7. **Validate Coverage** — SOLO Agent runs `targets_validator.py`; if exit code = 1, loop back to step 1
+2. **Macro Framework First (RayDalio)** — RayDalio diagnoses the economic machine state, determines short-term debt cycle position, and evaluates four-environment probabilities. This provides the macro top-level constraint for all subsequent analysis.
+3. **Gather Real-Time Data** — Each agent uses MCP tools and WebSearch to collect latest data. **CRITICAL: Each agent MUST return the latest price for EVERY target in its output.** Missing price data for any target is a failure condition.
+4. **Build Reference Prices** — SOLO Agent collects the latest prices from all four agents, cross-validates them, and saves to `reference_prices.json` (format: `{"000001.SH": 4152, "00700.HK": 460, ...}`). If any target's price is missing from all four agents, SOLO Agent MUST search for it via WebSearch before proceeding.
+5. **Multi-Agent Deliberation** — All 5 agents discuss and produce probability-weighted scenario forecasts for each target. All prices in the report MUST be sourced from `reference_prices.json`.
+6. **Merge & Save Report** — SOLO Agent merges all outputs into a Markdown report saved to `chatHistory/`
+7. **Validate Prices** — SOLO Agent runs `price_checker.py`; if exit code = 1, fix the price issues and loop back to step 3
+8. **Validate Coverage** — SOLO Agent runs `targets_validator.py`; if exit code = 1, loop back to step 1
 
 ## Forecast Scenarios
 
@@ -161,11 +164,11 @@ MCP servers are configured in `.trae/mcp.json` (git-ignored). Use `.trae/mcp.jso
 Generated reports follow this structure:
 
 1. **风险前置声明** (Risk Disclaimer)
-2. **宏观环境与市场基线** (Macro Environment & Market Baseline)
-3. **A股走势预判** (A-Share Forecasts) — per target with four-agent views and scenario table
+2. **宏观环境与市场基线** (Macro Environment & Market Baseline) — based on RayDalio's macro machine diagnosis
+3. **A股走势预判** (A-Share Forecasts) — per target with five-agent views and scenario table
 4. **港股走势预判** (HK Share Forecasts) — same format
 5. **美股走势预判** (US Share Forecasts) — same format
-6. Each target includes: current price, four-agent analysis, probability-weighted scenario table with price ranges
+6. Each target includes: current price, five-agent analysis (Livermore/Buffett/CathieWood/RayDalio/SOLO), probability-weighted scenario table with price ranges
 
 ## Key Files to Understand
 
@@ -176,4 +179,5 @@ Generated reports follow this structure:
 - `agents_info/Livermore_info.md` — Full prompt for the Livermore agent (trend-following analysis)
 - `agents_info/Buffet_info.md` — Full prompt for the Buffett agent (value investing analysis)
 - `agents_info/CathieWood_info.md` — Full prompt for the Cathie Wood agent (innovation investing analysis)
+- `agents_info/RayDalio_info.md` — Full prompt for the Ray Dalio agent (macro cycle analysis)
 - `chatHistory/` — Contains example reports showing expected output format
