@@ -52,8 +52,8 @@
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  步骤 1：学习历史聊天记录                                          │
-│  所有智能体学习 chatHistory/ 中的历史分析模式                       │
+│  步骤 1：学习历史研报                                              │
+│  所有智能体学习 reports/ 中的历史分析模式                       │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
                            ▼
@@ -89,7 +89,7 @@
 ┌──────────────────────────────────────────────────────────────────┐
 │  步骤 6：合并并保存报告                                            │
 │  SOLO Agent 将所有输出合并为 Markdown 报告                         │
-│  保存到 chatHistory/                                              │
+│  保存到 reports/                                              │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
                            ▼
@@ -118,24 +118,29 @@ MarketForecastingAgents
 ├── .trae/
 │   ├── mcp.json.example       # MCP 服务器配置模板
 │   └── rules/
-│       ├── toolcallingrules.md # 工具调用规则（英文）
-│       └── 工具调用规则.md      # 工具调用规则（中文）
+│       ├── toolcallingrules.md          # 工具调用规则
+│       ├── report_generation_rules.md   # 研报生成强制规则
+│       └── claudemd_language_rule.md    # CLAUDE.md 语言规则
 ├── agents_info/
 │   ├── Livermore_info.md      # Livermore 智能体提示词和指令
 │   ├── Buffet_info.md         # Buffett 智能体提示词和指令
 │   ├── CathieWood_info.md     # Cathie Wood 智能体提示词和指令
 │   └── RayDalio_info.md       # Ray Dalio 智能体提示词和指令
-├── chatHistory/               # 生成的研报和聊天记录
-│   ├── 全市场走势预判_20260513.md  # 全市场走势预判报告
-│   ├── 港股走势预判_20260513.md    # 港股走势预判报告
+├── reports/               # 生成的研报
+│   ├── 全市场走势预判_20260523_200641_半年.md  # 最新全市场走势预判报告
 │   └── ...
+├── report_examples/           # 静态研报模板供参考
+│   ├── standard_report_with_confidence.md  # 含置信度标识的标准报告
+│   └── early_format_report.md              # 早期格式参考
 ├── targets.json               # 标的配置（指数、个股、ETF）
 ├── targets_validator.py       # 研报覆盖率校验脚本
 ├── price_checker.py           # 研报价格校验脚本
 ├── reference_prices.json      # 价格校验参考价格（由 SOLO Agent 生成）
 ├── .gitignore
 ├── README.md                  # 英文文档
-└── README_cn.md               # 本文件（中文文档）
+├── README_cn.md               # 本文件（中文文档）
+├── CLAUDE.md                  # 英文项目指南
+└── CLAUDE_cn.md               # 中文项目指南
 ```
 
 ***
@@ -272,12 +277,12 @@ python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference
 配置完成后，在 TRAE CN 中切换到 **SOLO 模式**，向 SOLO Agent 发送以下指令：
 
 ```PlainText
-1、你和 @Livermore @Buffett @CathieWood @RayDalio 一起学习这个目录(/path/to/MarketForecastingAgents/chatHistory/)中的金融市场分析逻辑和回答框架。
+1、你和 @Livermore @Buffett @CathieWood @RayDalio 一起学习这个目录(/path/to/MarketForecastingAgents/reports/)中的金融市场分析逻辑和回答框架。
 2、先由 @RayDalio 完成宏观框架分析：诊断经济机器状态，确定短期债务周期位置，评估四环境概率（增长↑+通胀↑、增长↑+通胀↓、增长↓+通胀↑、增长↓+通胀↓），为后续所有分析提供宏观顶层约束。
 3、你们5个智能体(@Livermore @Buffett @CathieWood @RayDalio @SOLO Agent)一起利用 MCP 工具或 WebSearch 技能搜索尽可能多的最新数据和信息。⚠️每个智能体必须返回每个标的的最新价格，缺失任何标的的价格数据即为失败。
-4、你（SOLO Agent）收集四个投资智能体返回的最新价格，交叉验证后保存至 reference_prices.json（格式：{"000001.SH": 4152, "00700.HK": 460, ...}）。若某标的价格四个智能体均未返回，你必须通过 WebSearch 搜索补充后方可继续。
+4、你（SOLO Agent）收集四个投资智能体返回的最新价格，交叉验证后保存至 reference_prices.json（格式：{"000001.SH": 4152.000, "00700.HK": 460.000, ...}）。若某标的价格四个智能体均未返回，你必须通过 WebSearch 搜索补充后方可继续。
 5、你们5个智能体(@Livermore @Buffett @CathieWood @RayDalio @SOLO Agent)商量探讨后给出一份截止今天当前时刻的接下来半年这个文件(/path/to/MarketForecastingAgents/targets.json)中提到的所有标的的走势预判，分别给出以下每个选项的概率值和每个选项的价格运行区间并说明理由，选项：1、震荡偏强；2、震荡偏弱；3、震荡上行；4、震荡下行；5、直接上行；6、直接下行。⚠️报告中所有价格必须来源于 reference_prices.json，禁止凭记忆估算或自行填充。
-6、你把你们5个智能体(@Livermore @Buffett @CathieWood @RayDalio @SOLO Agent)的输出内容进行综合分析，把综合分析的结果保存在 Markdown 文档(文中内容一定要体现出走势预判的时间段是未来半年！)中并把这个文档存放在这个目录(/path/to/MarketForecastingAgents/chatHistory/)中。
+6、你把你们5个智能体(@Livermore @Buffett @CathieWood @RayDalio @SOLO Agent)的输出内容进行综合分析，把综合分析的结果保存在 Markdown 文档(文中内容一定要体现出走势预判的时间段是未来半年！)中并把这个文档存放在这个目录(/path/to/MarketForecastingAgents/reports/)中。
 7、由你来进行价格校验：运行这个Py文件(/path/to/MarketForecastingAgents/price_checker.py)，运行后若退出码为1则返回步骤4修正价格问题直到退出码为0为止。
 8、最后由你来进行目标数校验：运行这个Py文件(/path/to/MarketForecastingAgents/targets_validator.py)，运行后若退出码为1则重新执行步骤1-8直到退出码为0为止。
 ```
