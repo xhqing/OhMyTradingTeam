@@ -316,4 +316,12 @@ python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference
 
 ## 许可证
 
-本项目采用 GNU Affero General Public License v3.0（AGPL-3.0）。有关详细条款，请参阅仓库根目录中的 `LICENSE` 文件。
+本项目采用 PolyForm Noncommercial License 1.0.0 许可证。有关详细条款，请参阅仓库根目录中的 `LICENSE` 文件。
+
+**非商业使用**——包括个人研究、学习、爱好项目以及教育或慈善机构使用——在许可证条款下免费且被允许。
+
+**商业使用**——包括但不限于将本软件集成到商业产品或服务中——需要单独获取商业许可。请联系项目维护者咨询商业许可事宜。
+
+## 贡献指南
+
+向本项目提交贡献即表示您同意 [CONTRIBUTING.md](CONTRIBUTING.md) 中的条款，包括授予项目维护者对您贡献内容的再授权权利。
