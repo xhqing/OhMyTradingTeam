@@ -1,6 +1,39 @@
+---
+name: report-generator
+description: 生成全市场走势预判报告时自动加载。当用户请求生成研报、市场预判报告、走势预判时触发此技能。
+---
+
 # 研报生成强制规则 V1
 
 每次生成全市场走势预判报告时，必须严格遵守以下规则。违反任何一条即为报告不合格。
+
+***
+
+## 〇、Skill 加载追踪
+
+本 Skill 被加载时，必须在对话中输出以下追踪信息，用于确认 Skill 加载逻辑正常工作：
+
+```
+[report-generator] Skill 已加载 | 版本: V1 | 加载时间: {当前HKT时间}
+```
+
+在报告生成流程的以下关键节点，必须输出对应的追踪日志：
+
+| 节点 | 追踪日志格式 |
+|---|---|
+| Skill 加载 | `[report-generator] Skill 已加载 \| 版本: V1 \| 加载时间: {HKT}` |
+| 开始生成报告 | `[report-generator] 开始生成报告 \| 标的数量: {N} \| 报告类型: 半年` |
+| reference_prices.json 构建完成 | `[report-generator] 价格基准已构建 \| 标的覆盖: {M}/{N} \| 缺失标的: {列表或"无"}` |
+| 报告初稿完成 | `[report-generator] 报告初稿完成 \| 字数: 约{X}字 \| 标的覆盖: {M}/{N}` |
+| price_checker.py 执行 | `[report-generator] price_checker \| 退出码: {0或1} \| 结果: {通过/失败}` |
+| targets_validator.py 执行 | `[report-generator] targets_validator \| 退出码: {0或1} \| 结果: {通过/失败}` |
+| 报告最终保存 | `[report-generator] 报告已保存 \| 文件: {filename} \| 总耗时: 约{X}分钟` |
+
+**追踪日志规则**：
+1. 所有追踪日志以 `[report-generator]` 前缀开头，便于 grep 检索
+2. 时间一律使用 HKT
+3. 追踪日志输出到对话中，不写入报告文件
+4. 如果 Skill 未被自动加载但用户手动触发了报告生成，必须在首条追踪日志中标注 `[手动触发]`
 
 ***
 
@@ -60,7 +93,7 @@
 
 ***
 
-## 四、校验门禁
+## 五、校验门禁
 
 报告保存后必须依次通过两道校验，任一不通过即为失败：
 
@@ -93,7 +126,6 @@ python3 targets_validator.py reports/全市场走势预判_YYYYMMDD_HHMMSS_半�
 - [ ] 每个标的都有六情景预判表（概率之和=100%）
 - [ ] 每个标的都有 `**偏强方向合计XX% vs 偏弱方向合计YY%** | {置信度}`
 - [ ] 每个标的都有一句话置信度理由
-- [ ] price\_checker.py 通过（退出码=0）
-- [ ] targets\_validator.py 通过（退出码=0）
+- [ ] price_checker.py 通过（退出码=0）
+- [ ] targets_validator.py 通过（退出码=0）
 - [ ] 研报中所有时间标注使用 HKT（禁止 CST）
-

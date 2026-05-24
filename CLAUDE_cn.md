@@ -16,10 +16,12 @@ MarketForecastingAgents/
 ├── .trae/
 │   ├── mcp.json              # MCP 服务器配置（git-ignored，含密钥）
 │   ├── mcp.json.example       # MCP 服务器配置模板
-│   └── rules/
-│       ├── toolcallingrules.md          # 工具调用规则
-│       ├── report_generation_rules.md   # 研报生成强制规则
-│       └── claudemd_language_rule.md    # CLAUDE.md 语言规则
+│   ├── rules/
+│   │   ├── toolcallingrules.md          # 工具调用规则
+│   │   └── claudemd_language_rule.md    # CLAUDE.md 语言规则
+│   └── skills/
+│       └── report-generator/
+│           └── SKILL.md       # 研报生成规则（按需加载）
 ├── agents_info/
 │   ├── Livermore_info.md      # 利弗莫尔智能体提示词
 │   ├── Buffet_info.md         # 巴菲特智能体提示词
@@ -172,7 +174,7 @@ MCP 服务器配置在 `.trae/mcp.json`（git-ignored）中。以 `.trae/mcp.jso
 
 ## 报告格式
 
-**⚠️ 必须遵循 `.trae/rules/report_generation_rules.md` 中定义的全部规则，尤其是置信度必修规则。**
+**⚠️ 生成报告时必须遵循 `.trae/skills/report-generator/SKILL.md` 中定义的全部规则，尤其是置信度必修规则。**
 
 生成的报告遵循以下结构：
 
@@ -191,7 +193,7 @@ MCP 服务器配置在 `.trae/mcp.json`（git-ignored）中。以 `.trae/mcp.jso
 - `targets_validator.py`——确保报告完整性（所有标的已覆盖）
 - `price_checker.py`——确保报告价格准确性（所有价格存在且合理）
 - `reference_prices.json`——所有标的的最新价格，由 SOLO Agent 生成，作为唯一数据源，价格保留三位小数
-- `.trae/rules/report_generation_rules.md`——研报生成强制规则，定义所有必修要素和校验门禁
+- `.trae/skills/report-generator/SKILL.md`——研报生成规则（按需加载的 Skill），定义所有必修要素和校验门禁
 - `agents_info/Livermore_info.md`——利弗莫尔智能体完整提示词（趋势跟踪分析）
 - `agents_info/Buffet_info.md`——巴菲特智能体完整提示词（价值投资分析）
 - `agents_info/CathieWood_info.md`——凯瑟琳·伍德智能体完整提示词（创新投资分析）
