@@ -130,7 +130,16 @@ These rules are common to ALL agents. Individual agents may add stricter rules i
 | Agent returns no price for a target | SOLO Agent attempts WebSearch; if still unavailable, marks target as "data unavailable" in report |
 | Agent times out or produces no output | SOLO Agent proceeds with remaining agents; notes the missing agent's perspective in report |
 
-### 5.2 Price Validation Failures
+### 5.2 Structure Validation Failures
+
+| Failure Scenario | Handling Strategy |
+|---|---|
+| `structure_checker.py` exit code = 1 | Add missing sections (closing chapter, disclaimer), loop back to structure check (max 2 retries) |
+| Missing 综合研判与策略建议 section | SOLO Agent generates closing section from agent outputs and appends to report |
+| Missing 免责声明 | SOLO Agent appends standard disclaimer footer |
+| Report truncation detected | SOLO Agent identifies where report was cut off and regenerates from that point |
+
+### 5.3 Price Validation Failures
 
 | Failure Scenario | Handling Strategy |
 |---|---|
@@ -138,7 +147,7 @@ These rules are common to ALL agents. Individual agents may add stricter rules i
 | Price deviation > 50% from reference | SOLO Agent re-verifies price via WebSearch before correcting |
 | Price = 0 or negative | Mandatory re-fetch; never proceed with zero/negative prices |
 
-### 5.3 Coverage Validation Failures
+### 5.4 Coverage Validation Failures
 
 | Failure Scenario | Handling Strategy |
 |---|---|
@@ -146,11 +155,12 @@ These rules are common to ALL agents. Individual agents may add stricter rules i
 | Target exists in report but lacks "当前价格" | Add price from reference_prices.json |
 | Target exists in report but lacks six-scenario table | Flag as incomplete; request agent to补充 |
 
-### 5.4 Retry Limits
+### 5.5 Retry Limits
 
+- Structure validation loop: max 2 retries, then manual intervention required
 - Price validation loop: max 2 retries, then manual intervention required
 - Coverage validation loop: max 2 retries, then manual intervention required
-- Total workflow: if both validation loops exhaust retries, save report with "INCOMPLETE" watermark and list specific failures
+- Total workflow: if all validation loops exhaust retries, save report with "INCOMPLETE" watermark and list specific failures
 
 ---
 
@@ -219,6 +229,14 @@ SOLO Agent assembles the final report in this order:
    - Merged six-scenario probability table
    - `**偏强方向合计XX% vs 偏弱方向合计YY%** | {🟢/🟡/🟠}{高/中/低}置信`
    - `> {one-sentence confidence rationale}`
+7. **综合研判与策略建议** — MANDATORY closing section:
+   - Five-agent consensus/divergence table
+   - Selected targets (bullish consensus + bearish warnings)
+   - Position sizing, asset allocation, catalyst monitoring, stop-loss discipline
+   - Scenario-based response plans
+8. **免责声明** — MANDATORY footer
+
+**⚠️ Reports missing sections 7-8 are TRUNCATED and will fail `structure_checker.py`.**
 
 ---
 
@@ -251,10 +269,11 @@ MCP Servers / WebSearch
 │  3b. Build reference_prices.json          │
 │  3c. Merge opinions (weighted)            │
 │  3d. Aggregate confidence levels          │
-│  3e. Assemble report                      │
-│  3f. Run price_checker.py                 │
-│  3g. Run targets_validator.py             │
-│  3h. If validation fails → retry (max 2x) │
+│  3e. Assemble report (with closing sect.) │
+│  3f. Run structure_checker.py             │
+│  3g. Run price_checker.py                 │
+│  3h. Run targets_validator.py             │
+│  3i. If validation fails → retry (max 2x) │
 └──────────────────┬───────────────────────┘
                    │
                    ▼

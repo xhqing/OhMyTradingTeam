@@ -25,6 +25,7 @@ description: 生成全市场走势预判报告时自动加载。当用户请求�
 | 开始生成报告 | `[report-generator] 开始生成报告 \| 标的数量: {N} \| 报告类型: 半年` |
 | reference_prices.json 构建完成 | `[report-generator] 价格基准已构建 \| 标的覆盖: {M}/{N} \| 缺失标的: {列表或"无"}` |
 | 报告初稿完成 | `[report-generator] 报告初稿完成 \| 字数: 约{X}字 \| 标的覆盖: {M}/{N}` |
+| structure_checker.py 执行 | `[report-generator] structure_checker \| 退出码: {0或1} \| 结果: {通过/失败}` |
 | price_checker.py 执行 | `[report-generator] price_checker \| 退出码: {0或1} \| 结果: {通过/失败}` |
 | targets_validator.py 执行 | `[report-generator] targets_validator \| 退出码: {0或1} \| 结果: {通过/失败}` |
 | 报告最终保存 | `[report-generator] 报告已保存 \| 文件: {filename} \| 总耗时: 约{X}分钟` |
@@ -34,8 +35,10 @@ description: 生成全市场走势预判报告时自动加载。当用户请求�
 2. 时间一律使用 HKT
 3. 追踪日志输出到对话中，不写入报告文件
 4. 如果 Skill 未被自动加载但用户手动触发了报告生成，必须在首条追踪日志中标注 `[手动触发]`
-5. **时间戳必须真实准确**：输出任何包含时间戳的追踪日志前，必须先通过 `date '+%Y-%m-%d %H:%M:%S'` 命令获取当前系统时间，将输出转换为 HKT（系统时区为 CST/UTC+8 时与 HKT 相同）后填入日志。禁止使用占位符（如 `00:00`）、估算时间或自行推算时间。示例：
-   - 正确做法：先执行 `date '+%Y-%m-%d %H:%M:%S'` → 得到 `2026-05-24 21:05:32` → 输出 `[report-generator] Skill 已加载 | 版本: V1 | 加载时间: 2026-05-24 21:05 HKT`
+5. **时间戳必须真实准确，且必须在获取到真实时间后才能输出日志**：
+   - **禁止先输出带占位符的日志再补时间**（如"待获取"、"00:00"等占位符一律禁止）
+   - 正确做法：先执行 `date '+%Y-%m-%d %H:%M:%S'` → 得到 `2026-05-24 21:05:32` → 然后输出 `[report-generator] Skill 已加载 | 版本: V1 | 加载时间: 2026-05-24 21:05 HKT`
+   - 错误做法：先输出 `[report-generator] Skill 已加载 | 版本: V1 | 加载时间: 待获取`，再回头补时间
    - 错误做法：直接填写 `2026-05-24 00:00 HKT`（占位符）或凭记忆推算时间
 
 ***
@@ -98,9 +101,12 @@ description: 生成全市场走势预判报告时自动加载。当用户请求�
 
 ## 五、校验门禁
 
-报告保存后必须依次通过两道校验，任一不通过即为失败：
+报告保存后必须依次通过三道校验，任一不通过即为失败：
 
 ```bash
+# 结构完整性校验（最先运行，退出码必须为0）
+python3 structure_checker.py reports/全市场走势预判_YYYYMMDD_HHMMSS_半年.md
+
 # 价格校验（退出码必须为0）
 python3 price_checker.py reports/全市场走势预判_YYYYMMDD_HHMMSS_半年.md --targets targets.json --ref reference_prices.json
 
@@ -123,12 +129,18 @@ python3 targets_validator.py reports/全市场走势预判_YYYYMMDD_HHMMSS_半�
 
 生成报告后，SOLO Agent 必须逐项确认：
 
+- [ ] 报告包含风险前置声明
+- [ ] 报告包含宏观环境与市场基线章节
+- [ ] 报告包含A股/港股/美股走势预判章节
+- [ ] 报告包含综合研判与策略建议章节（收尾）
+- [ ] 报告包含免责声明（末尾）
 - [ ] 所有标的（共58个）均已覆盖
 - [ ] 每个标的都有 `**当前价格**：XXX`
 - [ ] 每个标的都有五智能体观点
 - [ ] 每个标的都有六情景预判表（概率之和=100%）
 - [ ] 每个标的都有 `**偏强方向合计XX% vs 偏弱方向合计YY%** | {置信度}`
 - [ ] 每个标的都有一句话置信度理由
+- [ ] structure_checker.py 通过（退出码=0）
 - [ ] price_checker.py 通过（退出码=0）
 - [ ] targets_validator.py 通过（退出码=0）
 - [ ] 研报中所有时间标注使用 HKT（禁止 CST）

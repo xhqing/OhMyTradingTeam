@@ -312,7 +312,7 @@ python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference
 
 ## 版权声明
 
-© 2025–2026 MarketForecastingAgents 贡献者。保留所有权利。
+© 2026 MarketForecastingAgents 贡献者。保留所有权利。
 
 ## 许可证
 
