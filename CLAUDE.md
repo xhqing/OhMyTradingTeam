@@ -186,7 +186,7 @@ Generated reports follow this structure:
 4. **港股走势预判** (HK Share Forecasts) — same format
 5. **美股走势预判** (US Share Forecasts) — same format
 6. Each target includes: current price (from reference_prices.json), five-agent analysis (Livermore/Buffett/CathieWood/RayDalio/SOLO), probability-weighted scenario table with price ranges
-7. **Each target MUST have a confidence level line** in format: `**偏强方向合计XX% vs 偏弱方向YY%** | {🟢/🟡/🟠}{高/中/低}置信` followed by a one-sentence confidence rationale on the next line (prefixed with `>`)
+7. **Each target MUST have a confidence level line** in format: `**偏强方向合计XX% vs 偏弱方向合计YY%** | {🟢/🟡/🟠}{高/中/低}置信` followed by a one-sentence confidence rationale on the next line (prefixed with `>`)
 8. Confidence levels: 🟢高置信 (agent agreement >85%), 🟡中置信 (moderate agreement), 🟠低置信 (high disagreement >25% or high macro uncertainty)
 
 ## Key Files to Understand

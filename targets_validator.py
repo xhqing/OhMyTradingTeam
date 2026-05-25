@@ -77,6 +77,17 @@ def extract_report_targets(report_text: str, all_targets: list[dict]) -> list[di
     return found
 
 
+def check_format_issues(report_text: str) -> list[str]:
+    issues = []
+    wrong_bearish = re.findall(r"\*\*偏强方向合计\d+% vs 偏弱方向\d+%", report_text)
+    if wrong_bearish:
+        issues.append(
+            f"发现 {len(wrong_bearish)} 处 '偏弱方向' 缺少 '合计'，"
+            f"正确格式应为 '偏弱方向合计XX%'"
+        )
+    return issues
+
+
 def validate(report_path: str, targets_path: str) -> bool:
     targets = load_targets(targets_path)
     report_text = Path(report_path).read_text(encoding="utf-8")
@@ -87,6 +98,8 @@ def validate(report_path: str, targets_path: str) -> bool:
             missing.append(target)
 
     found = [t for t in targets if t not in missing]
+
+    format_issues = check_format_issues(report_text)
 
     print(f"{'='*60}")
     print(f"targets.json 校验报告")
@@ -107,12 +120,19 @@ def validate(report_path: str, targets_path: str) -> bool:
             print(f"  [{t['market']}/{t['category']}] {t['name']} ({t['code']})")
         print()
 
-    if not missing:
+    if format_issues:
+        print(f"⚠️ 格式问题 ({len(format_issues)}):")
+        print(f"{'-'*60}")
+        for issue in format_issues:
+            print(f"  {issue}")
+        print()
+
+    if not missing and not format_issues:
         print(f"✅ 所有标的均已覆盖，无遗漏！")
 
     print(f"{'='*60}")
 
-    return len(missing) == 0
+    return len(missing) == 0 and len(format_issues) == 0
 
 
 if __name__ == "__main__":
