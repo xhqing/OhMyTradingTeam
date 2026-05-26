@@ -8,7 +8,7 @@ An AI-powered market research report auto-generation system based on multi-agent
 
 ## Features
 
-- **Multi-Agent Collaboration**: Leverages four specialized investment agents — Livermore (trend-following), Buffett (value investing), Cathie Wood (disruptive innovation), and Ray Dalio (macro cycle analysis) — each with distinct analytical philosophies, providing multi-perspective market assessments.
+- **Multi-Agent Collaboration**: Leverages four specialized investment agents — Livermore (trend-following), Buffett (valuation anchor), Cathie Wood (disruptive innovation), and Ray Dalio (macro cycle analysis) — each with distinct analytical philosophies, providing multi-perspective market assessments.
 - **Full Market Coverage**: Supports A-shares (SSE/SZSE), Hong Kong stocks (HKEX), and US stocks (NYSE/NASDAQ), including indices, individual stocks, and ETFs.
 - **Real-Time Data Integration**: Connects to multiple MCP (Model Context Protocol) servers for real-time market data, financial statements, technical indicators, sector fund flows, and research reports.
 - **Automated Validation**: Built-in `targets_validator.py` ensures generated reports fully cover all configured targets with zero omissions, and `price_checker.py` ensures all target prices are accurate and reasonable with zero price errors.
@@ -23,7 +23,7 @@ An AI-powered market research report auto-generation system based on multi-agent
 | Agent           | Role                | Analytical Philosophy                                             | MCP / Capabilities                                          |
 | --------------- | ------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------- |
 | **@Livermore**  | Market Analyst      | Trend-following, key-point trading, volume-price confirmation     | Custom MCP servers + Web Search + Financial market analysis |
-| **@Buffett**    | Value Investor      | Fundamental analysis, margin of safety, long-term holding         | China Stock MCP + Market Data Fetcher + Research reports    |
+| **@Buffett**    | Valuation Anchor    | Intrinsic value, margin of safety, valuation ceiling/floor         | China Stock MCP + Market Data Fetcher + Research reports    |
 | **@CathieWood** | Innovation Investor | Disruptive technology, convergence across sectors, 5-year horizon | FinanceKit + Market Data Fetcher + Research reports         |
 | **@RayDalio**   | Macro Cycle Analyst | Debt cycle, four-environment framework, liquidity-first           | AKShare + Market Data Fetcher + Research reports            |
 | **@SOLO Agent** | Coordinator         | Merges outputs from all agents, saves reports, runs validation    | File system + Command execution                             |
@@ -52,8 +52,8 @@ An AI-powered market research report auto-generation system based on multi-agent
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  Step 1: Learn from Past Reports                                 │
-│  All agents study past analysis patterns in reports/          │
+│  Step 1: Learn from Chat History                                 │
+│  All agents study past analysis patterns in chatHistory/          │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
                            ▼
@@ -91,7 +91,7 @@ An AI-powered market research report auto-generation system based on multi-agent
 ┌──────────────────────────────────────────────────────────────────┐
 │  Step 6: Merge & Save Report                                     │
 │  SOLO Agent merges all outputs into a Markdown report             │
-│  saved to reports/                                           │
+│  saved to chatHistory/                                           │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
                            ▼
@@ -120,29 +120,23 @@ MarketForecastingAgents
 ├── .trae/
 │   ├── mcp.json.example       # MCP server configuration template
 │   └── rules/
-│       ├── toolcallingrules.md          # Tool calling rules
-│       ├── report_generation_rules.md   # Report generation mandatory rules
-│       └── claudemd_language_rule.md    # CLAUDE.md language rule
+│       └── toolcallingrules.md  # Tool calling rules
 ├── agents_info/
 │   ├── Livermore_info.md      # Livermore agent prompt & instructions
 │   ├── Buffet_info.md         # Buffett agent prompt & instructions
 │   ├── CathieWood_info.md     # Cathie Wood agent prompt & instructions
 │   └── RayDalio_info.md       # Ray Dalio agent prompt & instructions
-├── reports/               # Generated research reports
-│   ├── 全市场走势预判_20260523_200641_半年.md  # Latest full market forecast report
+├── chatHistory/               # Generated research reports & chat logs
+│   ├── 全市场走势预判_20260513.md  # Full market forecast report
+│   ├── 港股走势预判_20260513.md    # HK market forecast report
 │   └── ...
-├── report_examples/           # Static report templates for reference
-│   ├── standard_report_with_confidence.md  # Standard report with confidence levels
-│   └── early_format_report.md              # Early format reference
 ├── targets.json               # Target configuration (indices, stocks, ETFs)
 ├── targets_validator.py       # Report coverage validation script
 ├── price_checker.py           # Report price validation script
 ├── reference_prices.json      # Reference prices for price validation (generated by SOLO Agent)
 ├── .gitignore
 ├── README.md                  # This file (English)
-├── README_cn.md               # Chinese documentation
-├── CLAUDE.md                  # English project guide
-└── CLAUDE_cn.md               # Chinese project guide
+└── README_cn.md               # Chinese documentation
 ```
 
 ***
@@ -279,12 +273,12 @@ python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference
 After configuration, switch to **SOLO mode** in TRAE CN and send the following instruction to the SOLO Agent:
 
 ```PlainText
-1. You and @Livermore @Buffett @CathieWood @RayDalio study the financial market analysis logic and response framework in this directory (/path/to/MarketForecastingAgents/reports/).
+1. You and @Livermore @Buffett @CathieWood @RayDalio study the financial market analysis logic and response framework in this directory (/path/to/MarketForecastingAgents/chatHistory/).
 2. First, @RayDalio completes the macro framework analysis: diagnose the economic machine state, determine the short-term debt cycle position, evaluate four-environment probabilities (growth↑+inflation↑, growth↑+inflation↓, growth↓+inflation↑, growth↓+inflation↓), providing the macro top-level constraint for all subsequent analysis.
 3. All 5 agents (@Livermore @Buffett @CathieWood @RayDalio @SOLO Agent) use MCP tools or WebSearch to gather as much latest data and information as possible. ⚠️ Each agent MUST return the latest price for EVERY target — missing any target's price data is a failure condition.
-4. You (SOLO Agent) collect the latest prices returned by the four investment agents, cross-validate them, and save to reference_prices.json (format: {"000001.SH": 4152.000, "00700.HK": 460.000, ...}). If any target's price is missing from all four agents, you MUST search for it via WebSearch before proceeding.
+4. You (SOLO Agent) collect the latest prices returned by the four investment agents, cross-validate them, and save to reference_prices.json (format: {"000001.SH": 4152, "00700.HK": 460, ...}). If any target's price is missing from all four agents, you MUST search for it via WebSearch before proceeding.
 5. All 5 agents (@Livermore @Buffett @CathieWood @RayDalio @SOLO Agent) discuss and produce a forecast for the next 6 months for all targets in this file (/path/to/MarketForecastingAgents/targets.json), assigning probability values and price ranges for each of the following scenarios with reasoning: 1. Range-bound with bullish bias; 2. Range-bound with bearish bias; 3. Volatile uptrend; 4. Volatile downtrend; 5. Direct uptrend; 6. Direct downtrend. ⚠️ All prices in the report MUST be sourced from reference_prices.json — never estimate or fill in from memory.
-6. You comprehensively analyze the outputs from all 5 agents (@Livermore @Buffett @CathieWood @RayDalio @SOLO Agent), and save the comprehensive analysis results as a Markdown document in this directory (/path/to/MarketForecastingAgents/reports/).
+6. You comprehensively analyze the outputs from all 5 agents (@Livermore @Buffett @CathieWood @RayDalio @SOLO Agent), and save the comprehensive analysis results as a Markdown document in this directory (/path/to/MarketForecastingAgents/chatHistory/).
 7. You perform price validation: run this Python file (/path/to/MarketForecastingAgents/price_checker.py); if the exit code is 1, loop back to step 4 to fix price issues until the exit code is 0.
 8. Finally, you perform target count validation: run this Python file (/path/to/MarketForecastingAgents/targets_validator.py); if the exit code is 1, repeat steps 1-8 until the exit code is 0.
 ```
@@ -314,19 +308,8 @@ The research reports generated by this project are for reference only and do not
 
 ## Copyright
 
-© 2026 MarketForecastingAgents Contributors. All rights reserved.
+© 2025–2026 MarketForecastingAgents Contributors. All rights reserved.
 
 ## License
 
-This project is licensed under the PolyForm Noncommercial License 1.0.0. See the `LICENSE` file at the repository root for full terms.
-
-**Noncommercial use** — including personal research, study, hobby projects, and use by educational or charitable organizations — is free and permitted under the license terms.
-
-**Commercial use** — including but not limited to integrating this software into commercial products or services — requires a separate commercial license. Please contact the project maintainer to inquire about commercial licensing or business collaboration:
-
-- **WeChat ID**: xhqingxhqing
-- **Email**: huaqingxu89@gmail.com
-
-## Contributing
-
-By submitting contributions to this project, you agree to the terms in [CONTRIBUTING.md](CONTRIBUTING.md), including granting the project maintainer the right to relicense your contributions.
+This project is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). See the `LICENSE` file at the repository root for full terms.

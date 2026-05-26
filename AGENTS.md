@@ -10,7 +10,7 @@
 |---|---|---|---|---|---|
 | RayDalio | Macro Cycle Analyst | 1 (first) | None | Macro machine diagnosis (3 markets), four-environment probability matrix, per-target macro sensitivity, per-target latest price | akshare-one-mcp, market-data-fetcher |
 | Livermore | Trend-Following Analyst | 2 | RayDalio macro framework | Per-target trend judgment, key levels, volume-price analysis, six-scenario table, per-target latest price | mcp-aktools, financemcp-dcths, akshare-one-mcp, market-data-fetcher |
-| Buffett | Value Investing Analyst | 2 | RayDalio macro framework | Per-target fundamental snapshot (PE/PB/ROE/FCF), valuation percentile, six-scenario table, per-target latest price | china-stock-mcp, akshare-one-mcp, tushareMcp, market-data-fetcher |
+| Buffett | Valuation Anchor | 2 | RayDalio macro framework | Per-target valuation anchor (intrinsic value range, valuation ceiling/floor, deviation signal, mean-reversion probability), per-target latest price | china-stock-mcp, akshare-one-mcp, tushareMcp, market-data-fetcher |
 | CathieWood | Innovation Investing Analyst | 2 | RayDalio macro framework | Per-target innovation exposure (A-track/B-track), catalyst map, six-scenario table, per-target latest price | financekit, market-data-fetcher |
 | SOLO | Coordinator | 3 (last) | All four agents | reference_prices.json, merged report, validation results | File system, command execution |
 
@@ -57,7 +57,7 @@ RayDalio's output is injected as a **macro constraint** into each Phase 2 agent'
 
 ### 3.2 Each Agent → SOLO Agent
 
-Each Phase 2 agent MUST return the following for EVERY target in `targets.json`:
+**For forecasting agents (Livermore, CathieWood, RayDalio)**, each MUST return the following for EVERY target in `targets.json`:
 
 | Element | Format | Required |
 |---|---|---|
@@ -65,6 +65,17 @@ Each Phase 2 agent MUST return the following for EVERY target in `targets.json`:
 | Six-scenario probability table | Table with columns: scenario / probability / price range / core logic | YES |
 | Confidence level | 🟢/🟡/🔴 with one-sentence rationale | YES |
 | Directional summary | Bullish % vs Bearish % | YES |
+| Agent-specific analysis section | Per-agent format (see agents_info/) | YES |
+
+**For the valuation anchor (Buffett)**, each MUST return the following for EVERY target in `targets.json`:
+
+| Element | Format | Required |
+|---|---|---|
+| Latest price | `**当前价格**：XXX.XXX` | YES — missing price = failure |
+| Valuation anchor three elements | Table: intrinsic value range / valuation ceiling / valuation floor | YES |
+| Deviation signal | 🔴/🟠/⚪/🟢 with deviation percentage | YES |
+| Mean-reversion probability | Percentage with one-sentence rationale | YES |
+| Valuation constraint advice | Ceiling price + Floor price + one-sentence constraint rationale | YES |
 | Agent-specific analysis section | Per-agent format (see agents_info/) | YES |
 
 ### 3.3 SOLO Agent → Report
@@ -183,27 +194,42 @@ All prices saved to `reference_prices.json` MUST have three decimal places (e.g.
 
 ### 6.2 Opinion Merging
 
-When five agents (4 analysts + SOLO) produce directional judgments for the same target:
+When four agents (3 forecasters + 1 valuation anchor + SOLO) produce outputs for the same target:
 
-1. **Directional consensus** (≥4 agents agree on direction) → final direction follows consensus
-2. **3 vs 2 split** → final direction follows majority, but confidence MUST be downgraded one level (🟢→🟡, 🟡→🟠)
-3. **No clear majority** (2-2-1 or similar) → final direction = net weighted direction; confidence = 🟠 Low
+#### Step 1: Probability Merging (3 forecasters only)
 
-**Weighting for probability merging** (when producing the final six-scenario table):
+Only the three forecasting agents (RayDalio, Livermore, CathieWood) produce six-scenario probability tables. These are merged with weights:
 
 | Agent | Default Weight | Rationale |
 |---|---|---|
 | RayDalio | 1.25 | Macro framework is the top-down constraint |
 | Livermore | 1.0 | Equal weight for market-technical perspective |
-| Buffett | 1.0 | Equal weight for fundamental perspective |
 | CathieWood | 1.0 | Equal weight for innovation perspective |
-| SOLO | 0.75 | Coordinator's own view is supplementary |
 
 Weights are applied to each agent's six-scenario probabilities, then normalized to sum to 100%.
 
+SOLO Agent adds its own supplementary view (weight 0.75) after reviewing all outputs.
+
+#### Step 2: Valuation Constraint Application (Buffett)
+
+Buffett's valuation anchor is applied as a **boundary constraint** on the merged probability table from Step 1:
+
+1. **Ceiling enforcement**: Any bullish scenario (①③⑤) price range upper bound MUST NOT exceed Buffett's valuation ceiling. If it does, truncate to the ceiling price.
+2. **Floor enforcement**: Any bearish scenario (②④⑥) price range lower bound MUST NOT fall below Buffett's valuation floor. If it does, truncate to the floor price.
+3. **Deviation signal override**: If Buffett's deviation signal is 🔴 (strong compression risk), bullish direction total probability MUST NOT exceed 55%. If 🟢 (strong repair signal), bearish direction total probability MUST NOT exceed 55%.
+4. **Mean-reversion adjustment**: If Buffett's mean-reversion probability is ≥ 60%, the direction of mean reversion gets a +5% probability boost (taken from the opposite direction).
+
+#### Step 3: Directional Consensus
+
+After Steps 1-2, determine directional consensus among the 3 forecasters + SOLO:
+
+1. **Directional consensus** (≥3 agents agree on direction) → final direction follows consensus
+2. **2 vs 2 split** → final direction follows the side with Buffett's deviation signal support; confidence MUST be downgraded one level (🟢→🟡, 🟡→🟠)
+3. **No clear majority** → final direction = net weighted direction; confidence = 🟠 Low
+
 ### 6.3 Confidence Aggregation
 
-When four analysts give different confidence levels for the same target:
+When three forecasting analysts give different confidence levels for the same target (Buffett does not produce confidence levels — his deviation signal serves as a valuation constraint):
 
 | Agent Confidence Distribution | Final Confidence | Rationale |
 |---|---|---|
@@ -211,6 +237,10 @@ When four analysts give different confidence levels for the same target:
 | Mix including 🟠 but majority 🟢/🟡 | 🟡 Medium | Some disagreement exists |
 | ≥2 agents 🟠 | 🟠 Low | Significant disagreement or uncertainty |
 | Directional disagreement > 25% | 🟠 Low | Per report_generation_rules.md |
+
+**Buffett's deviation signal impact on confidence**:
+- If Buffett's deviation signal is 🔴 or 🟢 (strong signal), and it aligns with the forecasting majority → confidence UPGRADE one level (🟡→🟢, 🟠→🟡)
+- If Buffett's deviation signal contradicts the forecasting majority → confidence DOWNGRADE one level (🟢→🟡, 🟡→🟠)
 
 The one-sentence confidence rationale MUST reflect the **specific tension** for that target (e.g., "7-month decline confirms bearish but extreme low valuation + southbound inflow creates tug-of-war"), NOT generic templates.
 

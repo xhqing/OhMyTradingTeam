@@ -8,10 +8,10 @@
 
 ## 功能特性
 
-- **多智能体协作**：整合四位专业投资智能体——Livermore（趋势跟踪）、Buffett（价值投资）、Cathie Wood（颠覆式创新）、Ray Dalio（宏观周期），各自拥有独特的分析哲学，提供多视角市场评估。
+- **多智能体协作**：整合四位专业投资智能体——Livermore（趋势跟踪）、Buffett（估值锚定）、Cathie Wood（颠覆式创新）、Ray Dalio（宏观周期），各自拥有独特的分析哲学，提供多视角市场评估。
 - **全市场覆盖**：支持 A 股（上交所/深交所）、港股（港交所）、美股（纽交所/纳斯达克），包括指数、个股和 ETF。
 - **实时数据集成**：连接多个 MCP（模型上下文协议）服务器，获取实时行情、财务报表、技术指标、板块资金流向和研报数据。
-- **自动化校验**：内置 `targets_validator.py` 确保生成的研报完整覆盖所有配置标的，`price_checker.py` 确保所有标的价格数据准确合理，零遗漏、零价格错误。
+- **自动化校验**：内置 `targets_validator.py` 确保生成的研报完整覆盖所有配置标的，零遗漏。
 - **灵活的标的配置**：所有分析标的通过 `targets.json` 统一管理，可随时增删改。
 
 ***
@@ -23,21 +23,20 @@
 | 智能体             | 角色    | 分析哲学                | MCP / 能力                                   |
 | --------------- | ----- | ------------------- | ------------------------------------------ |
 | **@Livermore**  | 市场分析师 | 趋势跟踪、关键点交易、量价验证     | 自有 MCP 服务器 + 网络搜索 + 金融市场分析能力               |
-| **@Buffett**    | 价值投资者 | 基本面分析、安全边际、长期持有     | China Stock MCP + Market Data Fetcher + 研报 |
+| **@Buffett**    | 估值锚定者 | 内在价值、安全边际、估值天花板/地板     | China Stock MCP + Market Data Fetcher + 研报 |
 | **@CathieWood** | 创新投资者 | 颠覆式技术、跨行业融合、5年视野    | FinanceKit + Market Data Fetcher + 研报      |
-| **@RayDalio**   | 宏观周期分析师 | 债务周期、四环境框架、流动性优先    | AKShare + Market Data Fetcher + 研报         |
 | **@SOLO Agent** | 协调者   | 合并所有智能体输出、保存报告、运行校验 | 文件系统 + 命令执行                                |
 
 ### MCP 服务器
 
 | MCP 服务器                 | 功能                                                  | 关联智能体                          |
 | ----------------------- | --------------------------------------------------- | ------------------------------ |
-| **market-data-fetcher** | 获取指数、股票和 ETF 数据（Longport / AKShare / Yahoo Finance） | Livermore, Buffett, CathieWood, RayDalio |
+| **market-data-fetcher** | 获取指数、股票和 ETF 数据（Longport / AKShare / Yahoo Finance） | Livermore, Buffett, CathieWood |
 | **financekit**          | 股票报价、公司信息、技术分析、风险指标、期权链                             | CathieWood                     |
 | **china-stock-mcp**     | A 股财务数据、资产负债表、利润表、现金流量表、股东信息                        | Buffett                        |
 | **mcp-aktools**         | 基于 AKShare 的工具：股票指标、板块资金流向、交易建议                     | Livermore                      |
 | **financemcp-dcths**    | 同花顺和东方财富板块指数、成分股和日行情数据                              | Livermore                      |
-| **akshare-one-mcp**     | 历史数据、实时数据、财务指标（基于 HTTP）                             | Livermore, Buffett, RayDalio   |
+| **akshare-one-mcp**     | 历史数据、实时数据、财务指标（基于 HTTP）                             | Livermore, Buffett             |
 | **Time**                | 当前时间和时区转换                                           | 所有智能体                          |
 | **FaXianBaoGao（发现报告）**  | 研报搜索和内容获取                                           | 所有智能体                          |
 | **tushareMcp**          | TuShare 金融数据 API（基于 HTTP）                           | Buffett                        |
@@ -52,57 +51,33 @@
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  步骤 1：学习历史研报                                              │
-│  所有智能体学习 reports/ 中的历史分析模式                       │
+│  步骤 1：学习历史聊天记录                                          │
+│  所有智能体学习 chatHistory/ 中的历史分析模式                       │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  步骤 2：宏观框架先行（RayDalio）                                  │
-│  RayDalio 诊断经济机器状态，确定短期债务周期位置，                     │
-│  评估四环境概率，为后续所有分析提供宏观顶层约束                        │
-└──────────────────────────┬───────────────────────────────────────┘
-                           │
-                           ▼
-┌──────────────────────────────────────────────────────────────────┐
-│  步骤 3：收集实时数据                                              │
+│  步骤 2：收集实时数据                                              │
 │  每个智能体使用 MCP 工具和 WebSearch 收集最新数据                    │
-│  ⚠️ 每个智能体必须返回每个标的的最新价格                             │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  步骤 4：构建参考价格                                              │
-│  SOLO Agent 收集四个智能体的价格，交叉验证后                        │
-│  保存至 reference_prices.json                                    │
-│  缺失价格必须通过 WebSearch 补充                                   │
+│  步骤 3：多智能体讨论                                              │
+│  4 个智能体共同讨论，为每个标的生成概率加权的                         │
+│  情景预测                                                         │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  步骤 5：多智能体讨论                                              │
-│  5 个智能体共同讨论，为每个标的生成概率加权的                         │
-│  情景预测（价格必须来源于 reference_prices.json）                   │
-└──────────────────────────┬───────────────────────────────────────┘
-                           │
-                           ▼
-┌──────────────────────────────────────────────────────────────────┐
-│  步骤 6：合并并保存报告                                            │
+│  步骤 4：合并并保存报告                                            │
 │  SOLO Agent 将所有输出合并为 Markdown 报告                         │
-│  保存到 reports/                                              │
+│  保存到 chatHistory/                                              │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  步骤 7：校验价格                                                 │
-│  SOLO Agent 运行 price_checker.py                                │
-│  若退出码 = 1 → 返回步骤 4 修正价格                                │
-│  若退出码 = 0 → 继续                                              │
-└──────────────────────────┬───────────────────────────────────────┘
-                           │
-                           ▼
-┌──────────────────────────────────────────────────────────────────┐
-│  步骤 8：校验覆盖率                                               │
+│  步骤 5：校验覆盖率                                               │
 │  SOLO Agent 运行 targets_validator.py                            │
 │  若退出码 = 1 → 返回步骤 1 重新执行                               │
 │  若退出码 = 0 → 完成 ✓                                            │
@@ -118,29 +93,21 @@ MarketForecastingAgents
 ├── .trae/
 │   ├── mcp.json.example       # MCP 服务器配置模板
 │   └── rules/
-│       ├── toolcallingrules.md          # 工具调用规则
-│       ├── report_generation_rules.md   # 研报生成强制规则
-│       └── claudemd_language_rule.md    # CLAUDE.md 语言规则
+│       ├── toolcallingrules.md # 工具调用规则（英文）
+│       └── 工具调用规则.md      # 工具调用规则（中文）
 ├── agents_info/
 │   ├── Livermore_info.md      # Livermore 智能体提示词和指令
 │   ├── Buffet_info.md         # Buffett 智能体提示词和指令
-│   ├── CathieWood_info.md     # Cathie Wood 智能体提示词和指令
-│   └── RayDalio_info.md       # Ray Dalio 智能体提示词和指令
-├── reports/               # 生成的研报
-│   ├── 全市场走势预判_20260523_200641_半年.md  # 最新全市场走势预判报告
+│   └── CathieWood_info.md     # Cathie Wood 智能体提示词和指令
+├── chatHistory/               # 生成的研报和聊天记录
+│   ├── 全市场走势预判_20260513.md  # 全市场走势预判报告
+│   ├── 港股走势预判_20260513.md    # 港股走势预判报告
 │   └── ...
-├── report_examples/           # 静态研报模板供参考
-│   ├── standard_report_with_confidence.md  # 含置信度标识的标准报告
-│   └── early_format_report.md              # 早期格式参考
 ├── targets.json               # 标的配置（指数、个股、ETF）
 ├── targets_validator.py       # 研报覆盖率校验脚本
-├── price_checker.py           # 研报价格校验脚本
-├── reference_prices.json      # 价格校验参考价格（由 SOLO Agent 生成）
 ├── .gitignore
 ├── README.md                  # 英文文档
-├── README_cn.md               # 本文件（中文文档）
-├── CLAUDE.md                  # 英文项目指南
-└── CLAUDE_cn.md               # 中文项目指南
+└── README_cn.md               # 本文件（中文文档）
 ```
 
 ***
@@ -191,57 +158,28 @@ MarketForecastingAgents
 
 ***
 
-## 研报校验
-
-### 覆盖率校验（targets\_validator.py）
+## 研报校验（targets\_validator.py）
 
 `targets_validator.py` 脚本用于校验生成的研报是否完整覆盖 `targets.json` 中定义的所有标的。
 
-#### 用法
+### 用法
 
 ```bash
 python targets_validator.py <report.md> [--targets <targets.json>]
 ```
 
-#### 功能说明
+### 功能说明
 
 1. 从 `targets.json` 提取所有有效标的（`name` 和 `code` 均非空的条目）
 2. 在研报 Markdown 中逐一搜索每个标的的名称或代码
 3. 输出：遗漏标的列表、覆盖率统计
 
-#### 退出码
+### 退出码
 
 | 退出码 | 含义        |
 | --- | --------- |
 | `0` | 全部覆盖，无遗漏  |
 | `1` | 存在遗漏或多余标的 |
-
-### 价格校验（price\_checker.py）
-
-`price_checker.py` 脚本用于校验研报中每个标的的当前价格是否完整且合理，防止价格编造或估算错误。
-
-#### 用法
-
-```bash
-python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference_prices.json>] [--deviation <百分比>]
-```
-
-#### 功能说明
-
-1. 从 `targets.json` 提取所有有效标的
-2. 在研报 Markdown 中提取每个标的的"当前价格"字段
-3. 检查四类问题：
-   - **价格缺失** — 报告中未找到该标的的当前价格
-   - **价格为零** — 价格为0或负数
-   - **基本面异常** — 价格低于该市场最低合理阈值
-   - **偏差异常** — 报告价格与 `reference_prices.json` 偏差超过阈值（默认50%）
-
-#### 退出码
-
-| 退出码 | 含义            |
-| --- | ------------- |
-| `0` | 所有价格数据完整且合理   |
-| `1` | 存在缺失或异常价格     |
 
 ***
 
@@ -250,7 +188,7 @@ python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference
 ### 前置条件
 
 - [TRAE CN](https://www.trae.com.cn/) IDE（需支持 SOLO 模式）
-- Python 3.10+（用于运行 `targets_validator.py` 和 `price_checker.py`）
+- Python 3.10+（用于运行 `targets_validator.py`）
 - [uv](https://github.com/astral-sh/uv)（用于通过 `uvx` 安装 MCP 服务器）
 - [Node.js](https://nodejs.org/)（用于通过 `npx` 安装 MCP 服务器）
 - 可选：[Longport](https://longportapp.com/) 账户（用于获取港股/美股实时数据）
@@ -266,25 +204,21 @@ python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference
    - `TARGETS_JSON_PATH` — `targets.json` 的绝对路径
    - `tushareMcp` URL — 将 `your_tushare_token_here` 替换为你的 TuShare token
 2. **配置标的**：根据需要编辑 `targets.json`，增删需要分析的指数、股票和 ETF。
-3. **设置智能体**：使用 `agents_info/` 中的信息将四个智能体导入 TRAE CN：
+3. **设置智能体**：使用 `agents_info/` 中的信息将三个智能体导入 TRAE CN：
    - Livermore：参见 `agents_info/Livermore_info.md` 获取提示词
    - Buffett：参见 `agents_info/Buffet_info.md` 获取提示词
    - Cathie Wood：参见 `agents_info/CathieWood_info.md` 获取提示词
-   - Ray Dalio：参见 `agents_info/RayDalio_info.md` 获取提示词
 
 ### 生成研报
 
 配置完成后，在 TRAE CN 中切换到 **SOLO 模式**，向 SOLO Agent 发送以下指令：
 
 ```PlainText
-1、你和 @Livermore @Buffett @CathieWood @RayDalio 一起学习这个目录(/path/to/MarketForecastingAgents/reports/)中的金融市场分析逻辑和回答框架。
-2、先由 @RayDalio 完成宏观框架分析：诊断经济机器状态，确定短期债务周期位置，评估四环境概率（增长↑+通胀↑、增长↑+通胀↓、增长↓+通胀↑、增长↓+通胀↓），为后续所有分析提供宏观顶层约束。
-3、你们5个智能体(@Livermore @Buffett @CathieWood @RayDalio @SOLO Agent)一起利用 MCP 工具或 WebSearch 技能搜索尽可能多的最新数据和信息。⚠️每个智能体必须返回每个标的的最新价格，缺失任何标的的价格数据即为失败。
-4、你（SOLO Agent）收集四个投资智能体返回的最新价格，交叉验证后保存至 reference_prices.json（格式：{"000001.SH": 4152.000, "00700.HK": 460.000, ...}）。若某标的价格四个智能体均未返回，你必须通过 WebSearch 搜索补充后方可继续。
-5、你们5个智能体(@Livermore @Buffett @CathieWood @RayDalio @SOLO Agent)商量探讨后给出一份截止今天当前时刻的接下来半年这个文件(/path/to/MarketForecastingAgents/targets.json)中提到的所有标的的走势预判，分别给出以下每个选项的概率值和每个选项的价格运行区间并说明理由，选项：1、震荡偏强；2、震荡偏弱；3、震荡上行；4、震荡下行；5、直接上行；6、直接下行。⚠️报告中所有价格必须来源于 reference_prices.json，禁止凭记忆估算或自行填充。
-6、你把你们5个智能体(@Livermore @Buffett @CathieWood @RayDalio @SOLO Agent)的输出内容进行综合分析，把综合分析的结果保存在 Markdown 文档(文中内容一定要体现出走势预判的时间段是未来半年！)中并把这个文档存放在这个目录(/path/to/MarketForecastingAgents/reports/)中。
-7、由你来进行价格校验：运行这个Py文件(/path/to/MarketForecastingAgents/price_checker.py)，运行后若退出码为1则返回步骤4修正价格问题直到退出码为0为止。
-8、最后由你来进行目标数校验：运行这个Py文件(/path/to/MarketForecastingAgents/targets_validator.py)，运行后若退出码为1则重新执行步骤1-8直到退出码为0为止。
+1、你和 @Livermore @Buffett @CathieWood 一起学习这个目录(/path/to/MarketForecastingAgents/chatHistory/)中的金融市场分析逻辑和回答框架。
+2、你们4个智能体(@Livermore @Buffett @CathieWood @SOLO Agent)一起利用 MCP 工具或 WebSearch 技能搜索尽可能多的最新数据和信息。
+3、你们4个智能体(@Livermore @Buffett @CathieWood @SOLO Agent)商量探讨后给出一份截止今天当前时刻的接下来半年这个文件(/path/to/MarketForecastingAgents/targets.json)中提到的所有标的的走势预判，分别给出以下每个选项的概率值和每个选项的价格运行区间并说明理由，选项：1、震荡偏强；2、震荡偏弱；3、震荡上行；4、震荡下行；5、直接上行；6、直接下行。
+4、你把你们4个智能体(@Livermore @Buffett @CathieWood @SOLO Agent)的输出内容进行综合分析，把综合分析的结果保存在 Markdown 文档中并把这个文档存放在这个目录(/path/to/MarketForecastingAgents/chatHistory/)中。 
+5、最后由你来进行目标数校验：运行这个Py文件(/path/to/MarketForecastingAgents/targets_validator.py)，运行后若退出码为1则重新执行步骤1-5直到退出码为0为止。
 ```
 
 > **重要提示**：请将 `/path/to/MarketForecastingAgents/` 替换为你系统上的实际绝对路径。
@@ -312,19 +246,4 @@ python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference
 
 ## 版权声明
 
-© 2026 MarketForecastingAgents 贡献者。保留所有权利。
-
-## 许可证
-
-本项目采用 PolyForm Noncommercial License 1.0.0 许可证。有关详细条款，请参阅仓库根目录中的 `LICENSE` 文件。
-
-**非商业使用**——包括个人研究、学习、爱好项目以及教育或慈善机构使用——在许可证条款下免费且被允许。
-
-**商业使用**——包括但不限于将本软件集成到商业产品或服务中——需要单独获取商业许可。如有商业许可或商务合作意向，请联系项目维护者：
-
-- **微信号**：xhqingxhqing
-- **邮箱**：huaqingxu89@gmail.com
-
-## 贡献指南
-
-向本项目提交贡献即表示您同意 [CONTRIBUTING.md](CONTRIBUTING.md) 中的条款，包括授予项目维护者对您贡献内容的再授权权利。
+© 2025–2026 MarketForecastingAgents 贡献者。保留所有权利。
