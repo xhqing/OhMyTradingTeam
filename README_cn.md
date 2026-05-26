@@ -312,7 +312,7 @@ python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference
 
 ## 版权声明
 
-© 2025–2026 MarketForecastingAgents 贡献者。保留所有权利。
+© 2026 MarketForecastingAgents 贡献者。保留所有权利。
 
 ## 许可证
 
@@ -323,6 +323,7 @@ python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference
 **商业使用**——包括但不限于将本软件集成到商业产品或服务中——需要单独获取商业许可。如有商业许可或商务合作意向，请联系项目维护者：
 
 - **微信号**：xhqingxhqing
+- **邮箱**：huaqingxu89@gmail.com
 
 ## 贡献指南
 
