@@ -1,41 +1,41 @@
-# Contributing to MarketForecastingAgents
+# 为 MarketForecastingAgents 做贡献
 
-Thank you for your interest in contributing to MarketForecastingAgents! By contributing to this project, you agree to the terms below.
+感谢您对 MarketForecastingAgents 项目的关注！向本项目提交贡献即表示您同意以下条款。
 
-## Contributor Agreement
+## 贡献者协议
 
-By submitting any code, documentation, or other content (collectively, "Contributions") to this project, you agree to the following:
+向本项目提交任何代码、文档或其他内容（统称"贡献"），即表示您同意以下条款：
 
-1. **Copyright License Grant**: You grant the project maintainer a perpetual, irrevocable, worldwide, royalty-free, non-exclusive copyright license to use, reproduce, modify, distribute, and sublicense your Contributions in any form.
+1. **版权许可授予**：您授予项目维护者一项永久的、不可撤销的、全球性的、免版税的、非独占的版权许可，允许其以任何形式使用、复制、修改、分发和再授权您的贡献。
 
-2. **Relicensing Right**: The project maintainer has the right to relicense your Contributions under any license (including but not limited to commercial licenses) without requiring your additional consent.
+2. **再授权权利**：项目维护者有权在无需您额外同意的情况下，将您的贡献在任何许可证下再授权（包括但不限于商业许可证）。
 
-3. **Original Work Warranty**: You represent that your Contributions are your original works, or that you have the legal right to submit them under the terms stated above. If your Contributions are created as part of your employment, you represent that your employer has authorized you to make such Contributions under these terms.
+3. **原创作品保证**：您保证您的贡献为您的原创作品，或您拥有在上述条款下提交它们的合法权利。如果您的贡献是作为您工作职责的一部分而创作的，您保证您的雇主已授权您在此条款下提交此类贡献。
 
-4. **No Obligation**: The project maintainer is not obligated to include any Contribution. The decision to accept or reject Contributions is solely at the discretion of the maintainer.
+4. **无义务条款**：项目维护者没有义务包含任何贡献。接受或拒绝贡献的决定完全由维护者自行裁量。
 
-## How to Contribute
+## 如何贡献
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/your-feature`)
-3. Commit your changes
-4. Push to the branch (`git push origin feature/your-feature`)
-5. Open a Pull Request
+1. Fork 本仓库
+2. 创建功能分支（`git checkout -b feature/your-feature`）
+3. 提交您的更改
+4. 推送到分支（`git push origin feature/your-feature`）
+5. 发起 Pull Request
 
-Submitting a Pull Request constitutes your agreement to this Contributor Agreement. If you do not agree, please do not submit Contributions.
+提交 Pull Request 即构成您对本贡献者协议的同意。如果您不同意，请勿提交贡献。
 
-## Code Style
+## 代码风格
 
-- All file names must use English (no Chinese characters in filenames)
-- Python code uses type hints compatible with Python 3.10+ (e.g., `list[dict]` instead of `List[Dict]`)
-- Files are read with `encoding="utf-8"` to handle Chinese characters
-- Report output files in `reports/` are the only exception for Chinese filenames
+- 所有文件名必须使用英文（文件名中不得包含中文字符）
+- Python 代码使用兼容 Python 3.10+ 的类型提示（例如，使用 `list[dict]` 而非 `List[Dict]`）
+- 文件读取使用 `encoding="utf-8"` 以正确处理中文字符
+- `reports/` 目录下的报告输出文件是中文文件名的唯一例外
 
-## Reporting Issues
+## 报告问题
 
-- Please use the GitHub Issues page to report bugs or request features
-- Include as much detail as possible: steps to reproduce, expected behavior, actual behavior
+- 请使用 GitHub Issues 页面报告 Bug 或提出功能请求
+- 请尽可能提供详细信息：复现步骤、预期行为、实际行为
 
-## License
+## 许可证
 
-This project is licensed under the PolyForm Noncommercial License 1.0.0. Your Contributions will be subject to the same license. For commercial use inquiries, please contact the project maintainer.
+本项目采用 PolyForm Noncommercial License 1.0.0 许可证。您的贡献将受同一许可证约束。如需咨询商业使用事宜，请联系项目维护者。

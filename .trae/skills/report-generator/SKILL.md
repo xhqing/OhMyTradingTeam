@@ -14,7 +14,7 @@ description: 生成全市场走势预判报告时自动加载。当用户请求�
 本 Skill 被加载时，必须在对话中输出以下追踪信息，用于确认 Skill 加载逻辑正常工作：
 
 ```
-[report-generator] Skill 已加载 | 版本: V1 | 加载时间: {当前HKT时间}
+[report-generator] Skill 已加载 | 版本: V1 |
 ```
 
 在报告生成流程的以下关键节点，必须输出对应的追踪日志：
@@ -33,7 +33,6 @@ description: 生成全市场走势预判报告时自动加载。当用户请求�
 1. 所有追踪日志以 `[report-generator]` 前缀开头，便于 grep 检索
 2. 时间一律使用 HKT
 3. 追踪日志输出到对话中，不写入报告文件
-4. 如果 Skill 未被自动加载但用户手动触发了报告生成，必须在首条追踪日志中标注 `[手动触发]`
 
 ***
 
@@ -95,9 +94,12 @@ description: 生成全市场走势预判报告时自动加载。当用户请求�
 
 ## 五、校验门禁
 
-报告保存后必须依次通过两道校验，任一不通过即为失败：
+报告保存后必须依次通过三道校验，任一不通过即为失败：
 
 ```bash
+# 结构完整性校验（最先运行，退出码必须为0）
+python3 structure_checker.py reports/全市场走势预判_YYYYMMDD_HHMMSS_半年.md
+
 # 价格校验（退出码必须为0）
 python3 price_checker.py reports/全市场走势预判_YYYYMMDD_HHMMSS_半年.md --targets targets.json --ref reference_prices.json
 
@@ -120,12 +122,18 @@ python3 targets_validator.py reports/全市场走势预判_YYYYMMDD_HHMMSS_半�
 
 生成报告后，SOLO Agent 必须逐项确认：
 
+- [ ] 报告包含风险前置声明
+- [ ] 报告包含宏观环境与市场基线章节
+- [ ] 报告包含A股/港股/美股走势预判章节
+- [ ] 报告包含综合研判与策略建议章节（收尾）
+- [ ] 报告包含免责声明（末尾）
 - [ ] 所有标的（共58个）均已覆盖
 - [ ] 每个标的都有 `**当前价格**：XXX`
 - [ ] 每个标的都有五智能体观点
 - [ ] 每个标的都有六情景预判表（概率之和=100%）
 - [ ] 每个标的都有 `**偏强方向合计XX% vs 偏弱方向合计YY%** | {置信度}`
 - [ ] 每个标的都有一句话置信度理由
+- [ ] structure_checker.py 通过（退出码=0）
 - [ ] price_checker.py 通过（退出码=0）
 - [ ] targets_validator.py 通过（退出码=0）
 - [ ] 研报中所有时间标注使用 HKT（禁止 CST）

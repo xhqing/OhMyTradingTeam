@@ -1,71 +1,78 @@
 # CLAUDE.md
 
-This file provides guidance to TRAE CN when working with this project.
+本文件为 TRAE CN 在此项目中工作时提供指引。
 
-## Project Overview
+## 项目概述
 
-MarketForecastingAgents is an AI-powered market research report auto-generation system based on multi-agent collaboration, covering A-shares, Hong Kong stocks, and US stocks. It runs within TRAE CN IDE's SOLO mode, orchestrating three specialized investment agents to produce probability-weighted market forecasts.
+MarketForecastingAgents 是一个基于多智能体协作的 AI 驱动市场研报自动生成系统，覆盖 A 股、港股和美股。它在 TRAE CN IDE 的 SOLO 模式下运行，协调四个专业投资智能体，生成概率加权的市场走势预判。
 
-## Project Structure
+## 项目结构
 
 ```
 MarketForecastingAgents/
 ├── .trae/
-│   ├── mcp.json              # MCP server configuration (git-ignored, contains secrets)
-│   ├── mcp.json.example       # MCP server configuration template
+│   ├── mcp.json              # MCP 服务器配置（已 git 忽略，包含密钥）
+│   ├── mcp.json.example       # MCP 服务器配置模板
 │   └── rules/
-│       ├── toolcallingrules.md  # Tool calling rules (English)
-│       └── 工具调用规则.md       # Tool calling rules (Chinese)
+│       ├── toolcallingrules.md          # 工具调用规则
+│       ├── report_generation_rules.md   # 研报生成强制规则
 ├── agents_info/
-│   ├── Livermore_info.md      # Livermore agent prompt & instructions
-│   ├── Buffet_info.md         # Buffett agent prompt & instructions
-│   └── CathieWood_info.md     # Cathie Wood agent prompt & instructions
-├── chatHistory/               # Generated research reports & chat logs
-├── targets.json               # Target configuration (indices, stocks, ETFs)
-├── targets_validator.py       # Report coverage validation script
+│   ├── Livermore_info.md      # 利弗莫尔智能体提示词
+│   ├── Buffet_info.md         # 巴菲特智能体提示词
+│   ├── CathieWood_info.md     # 凯瑟琳·伍德智能体提示词
+│   └── RayDalio_info.md       # 瑞·达利欧智能体提示词
+├── reports/               # 生成的研报
+├── targets.json               # 标的配置（指数、股票、ETF）
+├── targets_validator.py       # 研报覆盖度校验脚本
+├── price_checker.py           # 研报价格校验脚本
+├── reference_prices.json      # 价格基准（由 SOLO Agent 生成）
 ├── .gitignore
-├── README.md                  # English documentation
-└── README_cn.md               # Chinese documentation
+├── README.md                  # 项目说明文档
+├── CLAUDE.md                  # 项目指南
 ```
 
-## Tech Stack
+## 技术栈
 
-- **Runtime**: Python 3.10+ (for `targets_validator.py`)
-- **IDE**: TRAE CN with SOLO mode
-- **MCP Servers**: Installed via `uvx` (Python) and `npx` (Node.js)
-- **Data Sources**: Longport API, AKShare, TuShare, Tonghuashun, Dongfang Caifu, Yahoo Finance
+- **运行时**：Python 3.10+（用于 `targets_validator.py`）
+- **IDE**：TRAE CN SOLO 模式
+- **MCP 服务器**：通过 `uvx`（Python）和 `npx`（Node.js）安装
+- **数据源**：Longport API、AKShare、TuShare、同花顺、东方财富、Yahoo Finance
 
-## Agent Architecture
+## 智能体架构
 
-| Agent | Role | Philosophy | Key MCP Servers |
+| 智能体 | 角色 | 投资哲学 | 主要 MCP 服务器 |
 |---|---|---|---|
-| @Livermore | Market Analyst | Trend-following, key-point trading, volume-price confirmation | mcp-aktools, financemcp-dcths, akshare-one-mcp, market-data-fetcher |
-| @Buffett | Valuation Anchor | Intrinsic value, margin of safety, valuation ceiling/floor | china-stock-mcp, akshare-one-mcp, tushareMcp, market-data-fetcher |
-| @CathieWood | Innovation Investor | Disruptive technology, convergence, 5-year horizon | financekit, market-data-fetcher |
-| @SOLO Agent | Coordinator | Merges outputs, saves reports, runs validation | File system + command execution |
+| @Livermore | 市场分析师 | 趋势跟踪、关键点交易、量价确认 | mcp-aktools, financemcp-dcths, akshare-one-mcp, market-data-fetcher |
+| @Buffett | 价值投资者 | 基本面分析、安全边际 | china-stock-mcp, akshare-one-mcp, tushareMcp, market-data-fetcher |
+| @CathieWood | 创新投资者 | 颠覆性技术、收敛效应 | financekit, market-data-fetcher |
+| @RayDalio | 宏观周期分析师 | 债务周期、四环境框架、流动性优先 | akshare-one-mcp, market-data-fetcher |
+| @SOLO Agent | 协调者 | 合并输出、保存报告、运行校验 | 文件系统 + 命令执行 |
 
-## Workflow
+## 工作流程
 
-1. **Learn from Chat History** — All agents study past analysis patterns in `chatHistory/`
-2. **Gather Real-Time Data** — Each agent uses MCP tools and WebSearch to collect latest data
-3. **Multi-Agent Deliberation** — All 4 agents discuss and produce probability-weighted scenario forecasts for each target
-4. **Merge & Save Report** — SOLO Agent merges all outputs into a Markdown report saved to `chatHistory/`
-5. **Validate Coverage** — SOLO Agent runs `targets_validator.py`; if exit code = 1, loop back to step 1
+1. **学习历史研报**——所有智能体学习 `reports/` 中的过往分析模式
+2. **宏观框架先行（RayDalio）**——RayDalio 诊断经济机器状态，确定短期债务周期位置，评估四环境概率。为后续所有分析提供宏观顶层约束。
+3. **收集实时数据**——每个智能体使用 MCP 工具和 WebSearch 收集最新数据。**关键要求：每个智能体必须为每个标的返回最新价格。缺失任何标的的价格数据即为失败。**
+4. **构建价格基准**——SOLO Agent 收集四个投资智能体的最新价格，交叉验证后保存至 `reference_prices.json`（格式：`{"000001.SH": 4152.000, "00700.HK": 460.000, ...}`）。若某标的价格四个智能体均未返回，SOLO Agent 必须通过 WebSearch 搜索补充后方可继续。
+5. **多智能体研判**——五个智能体讨论并对每个标的产生概率加权的六情景走势预判。报告中所有价格必须来源于 `reference_prices.json`。
+6. **合并并保存报告**——SOLO Agent 将所有输出合并为 Markdown 报告，保存至 `reports/`
+7. **校验价格**——SOLO Agent 运行 `price_checker.py`；若退出码为 1，修正价格问题并循环回步骤 3
+8. **校验覆盖度**——SOLO Agent 运行 `targets_validator.py`；若退出码为 1，循环回步骤 1
 
-## Forecast Scenarios
+## 走势预判情景
 
-Each target is evaluated against six probability-weighted scenarios:
+每个标的均基于以下六种概率加权情景进行评估：
 
-1. 震荡偏强 (Range-bound with bullish bias)
-2. 震荡偏弱 (Range-bound with bearish bias)
-3. 震荡上行 (Volatile uptrend)
-4. 震荡下行 (Volatile downtrend)
-5. 直接上行 (Direct uptrend)
-6. 直接下行 (Direct downtrend)
+1. 震荡偏强（区间震荡偏向上）
+2. 震荡偏弱（区间震荡偏向下）
+3. 震荡上行（震荡中逐步走高）
+4. 震荡下行（震荡中逐步走低）
+5. 直接上行（单边上涨）
+6. 直接下行（单边下跌）
 
-## Target Configuration (targets.json)
+## 标的配置（targets.json）
 
-All analysis targets are managed through `targets.json`. Structure:
+所有分析标的通过 `targets.json` 统一管理。结构如下：
 
 ```json
 {
@@ -90,63 +97,92 @@ All analysis targets are managed through `targets.json`. Structure:
 }
 ```
 
-Entries with empty `name` and `code` are placeholders — fill them in or remove them.
+`name` 和 `code` 为空的条目为占位符，请根据需要填写或删除。
 
-## Validation Script
+## 校验脚本
+
+### 覆盖度校验
 
 ```bash
-python targets_validator.py <report.md> [--targets <targets.json>]
+python3 targets_validator.py <report.md> [--targets <targets.json>]
 ```
 
-- Exit code `0`: All targets covered, no omissions
-- Exit code `1`: Missing or extra targets detected
+- 退出码 `0`：全部覆盖，无遗漏
+- 退出码 `1`：存在遗漏或多余标的
 
-The script extracts all valid targets (where both `name` and `code` are non-empty) from `targets.json` and searches the report markdown for each target's name or code.
+脚本从 `targets.json` 中提取所有有效标的（`name` 和 `code` 均非空），并在报告 Markdown 中搜索每个标的的名称或代码。
 
-## Code Conventions
+### 价格校验
 
-- `targets_validator.py` uses Python 3.10+ type hints (e.g., `list[dict]` instead of `List[Dict]`)
-- The script reads files with `encoding="utf-8"` to handle Chinese characters
-- Stock code variants are checked (e.g., `00700.HK` also matches `00700`; `688981.SH` also matches `688981`)
-- Reports are saved as Markdown files in `chatHistory/` with naming pattern like `全市场走势预判_YYYYMMDD.md`
-- Report language is primarily Chinese with English stock codes and technical terms
+```bash
+python3 price_checker.py <report.md> [--targets <targets.json>] [--ref <reference_prices.json>] [--deviation <百分比>]
+```
 
-## MCP Server Configuration
+- 退出码 `0`：所有标的价格已包含且合理
+- 退出码 `1`：存在缺失、为零或异常的价格
 
-MCP servers are configured in `.trae/mcp.json` (git-ignored). Use `.trae/mcp.json.example` as template. Required credentials:
+脚本检查：
+1. **缺失价格**——标的存在于报告中但未找到"当前价格"字段
+2. **零价格**——价格为 0 或负数
+3. **异常检测**——价格低于对应市场的最低合理阈值（如 A 股 < 1 元，港股大市值 < 历史水平的 30%）
+4. **偏差检测**——价格与 `reference_prices.json` 的偏差超过阈值（默认 50%）
 
-- **Longport**: `LONGPORT_APP_KEY`, `LONGPORT_APP_SECRET`, `LONGPORT_ACCESS_TOKEN`
-- **TuShare**: Token in tushareMcp URL
-- **TARGETS_JSON_PATH**: Absolute path to `targets.json`
+`reference_prices.json` 文件由 SOLO Agent 在流程步骤 3 中生成，包含了所有标的的最新价格。这是防止价格捏造的关键机制——报告中的所有价格必须可追溯至实时数据，价格保留三位小数（如 `4113.000`）。
 
-## Important Rules
+## 代码规范
 
-- Never commit `.trae/mcp.json` — it contains API keys and tokens
-- Never fabricate market data — all price data must be based on real, latest data
-- Each forecast judgment must have clear reasoning and evidence
-- Stop-loss levels are mandatory for every trading recommendation
-- When market direction is unclear, recommend observation rather than forced direction
-- Analysis must consider macro environment — never discuss individual stocks in isolation
-- A-share and HK analysis must consider northbound/southbound capital flows
-- US stock analysis must consider Federal Reserve policy and USD trends
-- All risk warnings must be specific — no generic "market has risk" disclaimers
+- **所有文件名必须使用英文**——任何文件名中不得出现中文（如用 `report_generation_rules.md`，不用 `研报生成强制规则.md`）。唯一例外是 `reports/` 目录下的研报输出文件，它们属于面向用户的中文文档。
+- `targets_validator.py` 使用 Python 3.10+ 类型注解（如 `list[dict]` 而非 `List[Dict]`）
+- 脚本使用 `encoding="utf-8"` 读取文件以处理中文字符
+- 股票代码变体会被检查（如 `00700.HK` 也会匹配 `00700`；`688981.SH` 也会匹配 `688981`）
+- 报告以 Markdown 文件保存至 `reports/`，命名模式如 `全市场走势预判_YYYYMMDD_HHMMSS_半年.md`
+- 报告语言主要为中文，股票代码和技术术语保留英文
 
-## Report Format
+## MCP 服务器配置
 
-Generated reports follow this structure:
+MCP 服务器配置在 `.trae/mcp.json` 中（已 git 忽略）。使用 `.trae/mcp.json.example` 作为模板。需要填写的凭证：
 
-1. **风险前置声明** (Risk Disclaimer)
-2. **宏观环境与市场基线** (Macro Environment & Market Baseline)
-3. **A股走势预判** (A-Share Forecasts) — per target with four-agent views and scenario table
-4. **港股走势预判** (HK Share Forecasts) — same format
-5. **美股走势预判** (US Share Forecasts) — same format
-6. Each target includes: current price, four-agent analysis, probability-weighted scenario table with price ranges
+- **Longport**：`LONGPORT_APP_KEY`、`LONGPORT_APP_SECRET`、`LONGPORT_ACCESS_TOKEN`
+- **TARGETS_JSON_PATH**：`targets.json` 的绝对路径
 
-## Key Files to Understand
+## 重要规则
 
-- `targets.json` — Central configuration for all analysis targets
-- `targets_validator.py` — Ensures report completeness
-- `agents_info/Livermore_info.md` — Full prompt for the Livermore agent (trend-following analysis)
-- `agents_info/Buffet_info.md` — Full prompt for the Buffett agent (valuation anchor analysis)
-- `agents_info/CathieWood_info.md` — Full prompt for the Cathie Wood agent (innovation investing analysis)
-- `chatHistory/` — Contains example reports showing expected output format
+- 永远不要提交 `.trae/mcp.json`——它包含 API 密钥和 Token
+- 永远不要捏造市场数据——所有价格数据必须基于真实的最新数据
+- **每个标的的当前价格必须来源于 `reference_prices.json`**——禁止凭记忆估算或自行填充
+- **每个子智能体必须返回每个标的的最新价格**——缺失价格数据即为失败
+- 每条走势判断必须有清晰的推理和证据
+- 每项交易建议必须包含止损位
+- 市场方向不明确时，建议观望而非强行判断方向
+- 分析必须考虑宏观环境——禁止脱离宏观孤立讨论个股
+- A 股和港股分析必须考虑北向/南向资金流向
+- 美股分析必须考虑美联储政策和美元走势
+- 所有风险警示必须具体——禁止使用"市场有风险"之类的泛化免责声明
+
+## 报告格式
+
+**⚠️ 必须遵循 `.trae/rules/report_generation_rules.md` 中定义的全部规则，尤其是置信度必修规则。**
+
+生成的报告遵循以下结构：
+
+1. **风险前置声明**
+2. **宏观环境与市场基线**——基于 RayDalio 的经济机器诊断
+3. **A 股走势预判**——每个标的包含五智能体观点和六情景表
+4. **港股走势预判**——相同格式
+5. **美股走势预判**——相同格式
+6. 每个标的包含：当前价格（来源于 reference_prices.json）、五智能体分析（Livermore/Buffett/CathieWood/RayDalio/SOLO）、概率加权六情景表及各情景价格区间
+7. **每个标的必须有置信度行**，格式为：`**偏强方向合计XX% vs 偏弱方向合计YY%** | {🟢/🟡/🟠}{高/中/低}置信`，附带一句话置信度理由（以 `>` 为前缀）
+8. 置信度分级：🟢高置信（智能体一致度 >85%）、🟡中置信（中等一致度）、🟠低置信（分歧 >25% 或宏观不确定性高）
+
+## 关键文件说明
+
+- `targets.json`——所有分析标的的中央配置
+- `targets_validator.py`——确保报告完整性（所有标的已覆盖）
+- `price_checker.py`——确保报告价格准确性（所有价格存在且合理）
+- `reference_prices.json`——所有标的的最新价格，由 SOLO Agent 生成，作为唯一数据源，价格保留三位小数
+- `.trae/rules/report_generation_rules.md`——研报生成强制规则，定义所有必修要素和校验门禁
+- `agents_info/Livermore_info.md`——利弗莫尔智能体完整提示词（趋势跟踪分析）
+- `agents_info/Buffet_info.md`——巴菲特智能体完整提示词（价值投资分析）
+- `agents_info/CathieWood_info.md`——凯瑟琳·伍德智能体完整提示词（创新投资分析）
+- `agents_info/RayDalio_info.md`——瑞·达利欧智能体完整提示词（宏观周期分析）
+- `reports/`——包含示例报告，展示预期输出格式

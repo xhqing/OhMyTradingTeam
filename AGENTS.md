@@ -1,309 +1,289 @@
-# AGENTS.md — Agent Orchestration Layer
+# AGENTS.md — 智能体编排层
 
-> **Purpose**: This file defines the relationships, dependencies, communication protocols, and coordination rules between agents. It does NOT duplicate project knowledge (see `CLAUDE.md`) or individual agent behavior (see `agents_info/`).
-
+> **定位**：本文件定义智能体之间的关系、依赖、通信协议和协调规则。本文件不重复项目知识（见 `CLAUDE.md`），也不重复单个智能体的行为定义（见 `agents_info/`）。
 ---
 
-## 1. Agent Registry
+## 1. 智能体注册表
 
-| ID | Role | Invocation Priority | Input Dependencies | Output Contract | Key MCP Servers |
+| 标识 | 角色 | 调用优先级 | 输入依赖 | 输出契约 | 关键 MCP 服务器 |
 |---|---|---|---|---|---|
-| RayDalio | Macro Cycle Analyst | 1 (first) | None | Macro machine diagnosis (3 markets), four-environment probability matrix, per-target macro sensitivity, per-target latest price | akshare-one-mcp, market-data-fetcher |
-| Livermore | Trend-Following Analyst | 2 | RayDalio macro framework | Per-target trend judgment, key levels, volume-price analysis, six-scenario table, per-target latest price | mcp-aktools, financemcp-dcths, akshare-one-mcp, market-data-fetcher |
-| Buffett | Valuation Anchor | 2 | RayDalio macro framework | Per-target valuation anchor (intrinsic value range, valuation ceiling/floor, deviation signal, mean-reversion probability), per-target latest price | china-stock-mcp, akshare-one-mcp, tushareMcp, market-data-fetcher |
-| CathieWood | Innovation Investing Analyst | 2 | RayDalio macro framework | Per-target innovation exposure (A-track/B-track), catalyst map, six-scenario table, per-target latest price | financekit, market-data-fetcher |
-| SOLO | Coordinator | 3 (last) | All four agents | reference_prices.json, merged report, validation results | File system, command execution |
+| RayDalio | 宏观周期分析师 | 1（最先） | 无 | 经济机器诊断（三市场）、四环境概率矩阵、每个标的的宏观敏感度、每个标的的最新价格 | akshare-one-mcp, market-data-fetcher |
+| Livermore | 趋势跟踪分析师 | 2 | RayDalio 宏观框架 | 每个标的的趋势判断、关键点位、量价分析、六情景表、每个标的的最新价格 | mcp-aktools, financemcp-dcths, akshare-one-mcp, market-data-fetcher |
+| Buffett | 估值锚定者 | 2 | RayDalio 宏观框架 | 每个标的的估值锚定（内在价值区间、估值天花板/地板、偏离度信号、均值回归概率）、每个标的的最新价格 | china-stock-mcp, akshare-one-mcp, tushareMcp, market-data-fetcher |
+| CathieWood | 创新投资分析师 | 2 | RayDalio 宏观框架 | 每个标的的创新暴露度（A轨/B轨）、催化事件地图、六情景表、每个标的的最新价格 | financekit, market-data-fetcher |
+| SOLO | 协调者 | 3（最后） | 全部四个智能体 | reference_prices.json、合并报告、校验结果 | 文件系统、命令执行 |
 
 ---
 
-## 2. Orchestration DAG
+## 2. 编排有向无环图
 
 ```
-Phase 1: Macro Framework (serial, blocking)
-    RayDalio ──→ outputs macro diagnosis + four-environment matrix
+阶段1：宏观框架（串行，阻塞）
+    RayDalio ──→ 输出宏观诊断 + 四环境概率矩阵
 
-Phase 2: Parallel Analysis (concurrent, non-blocking)
-    ├── Livermore  (receives RayDalio macro framework as constraint)
-    ├── Buffett    (receives RayDalio macro framework as constraint)
-    └── CathieWood (receives RayDalio macro framework as constraint)
+阶段2：并行分析（并发，非阻塞）
+    ├── Livermore  （接收 RayDalio 宏观框架作为约束）
+    ├── Buffett    （接收 RayDalio 宏观框架作为约束）
+    └── CathieWood （接收 RayDalio 宏观框架作为约束）
 
-Phase 3: Coordination (serial, blocking)
-    SOLO Agent ──→ collects all outputs, builds reference_prices.json,
-                    merges into report, runs validation
+阶段3：协调合并（串行，阻塞）
+    SOLO Agent ──→ 收集所有输出，构建 reference_prices.json，
+                    合并为报告，运行校验
 ```
 
-**Serial boundary**: Phase 1 MUST complete before Phase 2 starts. RayDalio's macro framework is the top-down constraint for all subsequent analysis.
+**串行边界**：阶段1必须在阶段2开始之前完成。RayDalio 的宏观框架是所有后续分析的自上而下约束。
 
-**Parallel window**: Livermore, Buffett, and CathieWood run independently in Phase 2. They do NOT depend on each other.
+**并行窗口**：Livermore、Buffett 和 CathieWood 在阶段2中独立运行，互不依赖。
 
-**Convergence point**: SOLO Agent waits for ALL four agents to complete before starting Phase 3.
-
----
-
-## 3. Inter-Agent Communication Protocol
-
-### 3.1 RayDalio → Other Agents
-
-RayDalio's output is injected as a **macro constraint** into each Phase 2 agent's context. The following elements MUST be passed:
-
-| Element | Format | Purpose |
-|---|---|---|
-| Short-term debt cycle position (per market) | Structured text | Constrains directional bias |
-| Four-environment probability matrix | Table (env / growth / inflation / probability) | Constrains scenario probability ranges |
-| Key causal chain | One-sentence summary | Guides liquidity/growth reasoning |
-| Per-target latest price | `{"CODE": price}` | Price data source |
-
-**Constraint rule**: If RayDalio's macro framework indicates "late tightening" or "recession risk", Phase 2 agents MUST NOT assign >60% probability to bullish scenarios without explicit counter-evidence.
-
-### 3.2 Each Agent → SOLO Agent
-
-**For forecasting agents (Livermore, CathieWood, RayDalio)**, each MUST return the following for EVERY target in `targets.json`:
-
-| Element | Format | Required |
-|---|---|---|
-| Latest price | `**当前价格**：XXX.XXX` | YES — missing price = failure |
-| Six-scenario probability table | Table with columns: scenario / probability / price range / core logic | YES |
-| Confidence level | 🟢/🟡/🔴 with one-sentence rationale | YES |
-| Directional summary | Bullish % vs Bearish % | YES |
-| Agent-specific analysis section | Per-agent format (see agents_info/) | YES |
-
-**For the valuation anchor (Buffett)**, each MUST return the following for EVERY target in `targets.json`:
-
-| Element | Format | Required |
-|---|---|---|
-| Latest price | `**当前价格**：XXX.XXX` | YES — missing price = failure |
-| Valuation anchor three elements | Table: intrinsic value range / valuation ceiling / valuation floor | YES |
-| Deviation signal | 🔴/🟠/⚪/🟢 with deviation percentage | YES |
-| Mean-reversion probability | Percentage with one-sentence rationale | YES |
-| Valuation constraint advice | Ceiling price + Floor price + one-sentence constraint rationale | YES |
-| Agent-specific analysis section | Per-agent format (see agents_info/) | YES |
-
-### 3.3 SOLO Agent → Report
-
-SOLO Agent merges all agent outputs into a single Markdown report. The merge rules are defined in Section 6.
+**汇聚点**：SOLO Agent 必须等待全部四个智能体完成后才启动阶段3。
 
 ---
 
-## 4. Shared Constraints
+## 3. 智能体间通信协议
 
-These rules are common to ALL agents. Individual agents may add stricter rules in their own prompts, but NONE may relax these.
+### 3.1 RayDalio → 其他智能体
 
-### 4.1 Probability Allocation Rules
+RayDalio 的输出作为**宏观约束**注入到每个阶段2智能体的上下文中。以下元素必须传递：
 
-1. Six-scenario probabilities MUST sum to exactly 100%
-2. Primary scenario probability MUST be ≥ 30%
-3. Bullish direction (①+③+⑤) vs Bearish direction (②+④+⑥) gap MUST be ≥ 15%
-4. No three or more scenarios may have identical probabilities
-5. Tail risk (⑤+⑥) MUST be differentiated by target volatility:
-   - High volatility (tech/growth/small-cap/geopolitical): 12%–18%
-   - Medium volatility (blue-chip/index/industry ETF): 8%–12%
-   - Low volatility (high-dividend bank/utility/bond ETF): 3%–8%
+| 元素 | 格式 | 用途 |
+|---|---|---|
+| 各市场短期债务周期定位 | 结构化文本 | 约束方向偏向 |
+| 四环境概率矩阵 | 表格（环境/增长/通胀/概率） | 约束情景概率范围 |
+| 关键因果链 | 一句话摘要 | 引导流动性/增长推理 |
+| 每个标的的最新价格 | `{"CODE": price}` | 价格数据来源 |
 
-### 4.2 Price Range Rules
+**约束规则**：如果 RayDalio 的宏观框架指示"晚期紧缩"或"衰退风险"，阶段2智能体在没有明确反向证据的情况下，不得对偏强情景分配超过60%的概率。
 
-1. Primary scenario MUST have the narrowest price range
-2. Six scenarios MUST be directionally ordered (⑤ > ③ > ① > ② > ④ > ⑥ by range center)
-3. Adjacent scenario range overlap MUST be ≤ 10% of range width
-4. Range boundaries MUST have quantitative anchors (support/resistance, PE bands, volatility)
+### 3.2 各智能体 → SOLO Agent
 
-### 4.3 Confidence Level Rules
+**走势预测智能体（Livermore、CathieWood、RayDalio）**必须为 `targets.json` 中的**每个标的**返回以下内容：
 
-1. Every target MUST have a confidence level: 🟢 High / 🟡 Medium / 🟠 Low
-2. Confidence MUST match probability allocation:
-   - 🟢 High → primary scenario ≥ 40%, direction gap ≥ 20%
-   - 🟡 Medium → primary scenario 30%–40%, direction gap ≥ 15%
-   - 🟠 Low → primary scenario 30%–35%, direction gap ≥ 15%, MUST append "⚠️High Uncertainty"
-3. Confidence MUST match range width:
-   - 🟢 High → narrower ranges (multiplier ×0.5)
-   - 🟡 Medium → moderate ranges (multiplier ×0.6)
-   - 🟠 Low → wider ranges (multiplier ×0.8)
+| 元素 | 格式 | 是否必须 |
+|---|---|---|
+| 最新价格 | `**当前价格**：XXX.XXX` | 必须 — 缺失价格 = 失败 |
+| 六情景概率表 | 表格，列：情景/概率/价格区间/核心逻辑 | 必须 |
+| 置信度 | 🟢/🟡/🔴 附一句话理由 | 必须 |
+| 方向摘要 | 偏强% vs 偏弱% | 必须 |
+| 智能体专属分析段落 | 各智能体自有格式（见 agents_info/） | 必须 |
 
-### 4.4 Data Integrity Rules
+**估值锚定智能体（Buffett）**必须为 `targets.json` 中的**每个标的**返回以下内容：
 
-1. All price data MUST be based on real, latest data — never fabricate or estimate
-2. Every judgment MUST have clear evidence — no vague statements
-3. Analysis MUST consider macro environment — never discuss targets in isolation
-4. A-share/HK analysis MUST consider northbound/southbound capital flows
-5. US stock analysis MUST consider Federal Reserve policy and USD trends
-6. All risk warnings MUST be specific — no generic "market has risk" disclaimers
-7. All time references MUST use HKT (UTC+8) — never CST
+| 元素 | 格式 | 是否必须 |
+|---|---|---|
+| 最新价格 | `**当前价格**：XXX.XXX` | 必须 — 缺失价格 = 失败 |
+| 估值锚定三要素 | 表格：内在价值区间 / 估值天花板 / 估值地板 | 必须 |
+| 偏离度信号 | 🔴/🟠/⚪/🟢 附偏离度百分比 | 必须 |
+| 均值回归概率 | 百分比附一句话理由 | 必须 |
+| 估值约束建议 | 天花板价格 + 地板价格 + 一句话约束理由 | 必须 |
+| 智能体专属分析段落 | 各智能体自有格式（见 agents_info/） | 必须 |
+
+### 3.3 SOLO Agent → 报告
+
+SOLO Agent 将所有智能体输出合并为一份 Markdown 报告。合并规则见第6节。
 
 ---
 
-## 5. Failure Handling Protocol
+## 4. 共享约束
 
-### 5.1 Agent-Level Failures
+以下规则对所有智能体通用。各智能体可在自己的 prompt 中增加更严格的规则，但不得放松这些规则。
 
-| Failure Scenario | Handling Strategy |
-|---|---|
-| Agent cannot access MCP data source | Agent falls back to WebSearch; marks affected data as "non-realtime" |
-| Agent returns incomplete output (missing targets) | SOLO Agent identifies gaps and requests targeted补充 |
-| Agent returns no price for a target | SOLO Agent attempts WebSearch; if still unavailable, marks target as "data unavailable" in report |
-| Agent times out or produces no output | SOLO Agent proceeds with remaining agents; notes the missing agent's perspective in report |
+### 4.1 概率分配规则
 
-### 5.2 Structure Validation Failures
+1. 六情景概率之和必须严格等于 100%
+2. 主情景概率必须 ≥ 30%
+3. 偏强方向（①+③+⑤）与偏弱方向（②+④+⑥）的概率差距必须 ≥ 15%
+4. 不得出现三种及以上情景概率完全相同
+5. 尾部风险（⑤+⑥）必须根据标的波动特性差异化分配：
+   - 高波动（科技成长/小盘/地缘敏感）：12%–18%
+   - 中等波动（蓝筹/指数/行业ETF）：8%–12%
+   - 低波动（高股息银行/公用事业/国债ETF）：3%–8%
 
-| Failure Scenario | Handling Strategy |
-|---|---|
-| `structure_checker.py` exit code = 1 | Add missing sections (closing chapter, disclaimer), loop back to structure check (max 2 retries) |
-| Missing 综合研判与策略建议 section | SOLO Agent generates closing section from agent outputs and appends to report |
-| Missing 免责声明 | SOLO Agent appends standard disclaimer footer |
-| Report truncation detected | SOLO Agent identifies where report was cut off and regenerates from that point |
+### 4.2 价格区间规则
 
-### 5.3 Price Validation Failures
+1. 主情景（概率最高）的价格区间必须最窄
+2. 六种情景的区间必须按方向有序排列（区间中心：⑤ > ③ > ① > ② > ④ > ⑥）
+3. 相邻情景的区间重叠不得超过该区间宽度的 10%
+4. 区间边界必须有量化锚定依据（支撑位/阻力位、PE带、波动率）
 
-| Failure Scenario | Handling Strategy |
-|---|---|
-| `price_checker.py` exit code = 1 | Fix price issues, loop back to data gathering (max 2 retries) |
-| Price deviation > 50% from reference | SOLO Agent re-verifies price via WebSearch before correcting |
-| Price = 0 or negative | Mandatory re-fetch; never proceed with zero/negative prices |
+### 4.3 置信度规则
 
-### 5.4 Coverage Validation Failures
+1. 每个标的必须标注置信度：🟢高置信 / 🟡中置信 / 🟠低置信
+2. 置信度必须与概率分配匹配：
+   - 🟢高置信 → 主情景 ≥ 40%，方向差距 ≥ 20%
+   - 🟡中置信 → 主情景 30%–40%，方向差距 ≥ 15%
+   - 🟠低置信 → 主情景 30%–35%，方向差距 ≥ 15%，必须标注"⚠️高不确定性"
+3. 置信度必须与区间宽度匹配：
+   - 🟢高置信 → 更窄区间（系数 ×0.5）
+   - 🟡中置信 → 适中区间（系数 ×0.6）
+   - 🟠低置信 → 更宽区间（系数 ×0.8）
 
-| Failure Scenario | Handling Strategy |
-|---|---|
-| `targets_validator.py` exit code = 1 | Identify missing targets, loop back to analysis (max 2 retries) |
-| Target exists in report but lacks "当前价格" | Add price from reference_prices.json |
-| Target exists in report but lacks six-scenario table | Flag as incomplete; request agent to补充 |
+### 4.4 数据真实性规则
 
-### 5.5 Retry Limits
-
-- Structure validation loop: max 2 retries, then manual intervention required
-- Price validation loop: max 2 retries, then manual intervention required
-- Coverage validation loop: max 2 retries, then manual intervention required
-- Total workflow: if all validation loops exhaust retries, save report with "INCOMPLETE" watermark and list specific failures
+1. 所有价格数据必须基于最新真实数据，禁止编造或估算
+2. 每个判断必须有明确依据，不允许含糊其辞
+3. 分析必须考虑宏观环境，不可脱离大背景谈个股
+4. 港股和A股的分析需考虑南向/北向资金流向
+5. 美股的分析需考虑美联储政策和美元走势
+6. 所有风险提示必须具体，不可使用"市场有风险，投资需谨慎"等空话
+7. 所有时间标注必须使用 HKT（UTC+8），禁止使用 CST
 
 ---
 
-## 6. SOLO Agent Coordination Rules
+## 5. 失败处理协议
 
-### 6.1 Price Cross-Validation
+### 5.1 智能体级别失败
 
-When collecting prices from four agents for the same target:
+| 失败场景 | 处理策略 |
+|---|---|
+| 智能体无法访问 MCP 数据源 | 智能体回退至 WebSearch；将受影响数据标记为"非实时数据" |
+| 智能体返回不完整输出（缺少标的） | SOLO Agent 识别缺口，请求定向补充 |
+| 智能体对某标的未返回价格 | SOLO Agent 尝试 WebSearch；仍不可用则在报告中标记"数据不可用" |
+| 智能体超时或无输出 | SOLO Agent 使用其余智能体继续；在报告中注明缺失的智能体视角 |
 
-1. **All agents agree** (within 1% deviation) → use the median value
-2. **One agent deviates** (others agree within 1%) → use the majority consensus value; discard outlier
-3. **Two vs Two split** → use the value from the agent whose MCP source is most authoritative for that market:
-   - A-share prices: prefer china-stock-mcp or akshare-one-mcp
-   - HK prices: prefer market-data-fetcher or akshare-one-mcp
-   - US prices: prefer financekit or market-data-fetcher
-4. **All agents disagree** (spread > 2%) → SOLO Agent MUST verify via WebSearch before selecting
-5. **Price missing from all agents** → SOLO Agent MUST search via WebSearch; if still unavailable, mark as "data unavailable"
+### 5.2 价格校验失败
 
-All prices saved to `reference_prices.json` MUST have three decimal places (e.g., `4113.000`).
+| 失败场景 | 处理策略 |
+|---|---|
+| `price_checker.py` 退出码 = 1 | 修正价格问题，回退至数据采集步骤（最多重试2次） |
+| 价格偏离参考值 > 50% | SOLO Agent 通过 WebSearch 重新验证后再修正 |
+| 价格 = 0 或负数 | 强制重新获取；绝不允许以零/负价格继续 |
 
-### 6.2 Opinion Merging
+### 5.3 覆盖校验失败
 
-When four agents (3 forecasters + 1 valuation anchor + SOLO) produce outputs for the same target:
+| 失败场景 | 处理策略 |
+|---|---|
+| `targets_validator.py` 退出码 = 1 | 识别遗漏标的，回退至分析步骤（最多重试2次） |
+| 标的在报告中存在但缺少"当前价格" | 从 reference_prices.json 补充价格 |
+| 标的在报告中存在但缺少六情景表 | 标记为不完整；请求智能体补充 |
 
-#### Step 1: Probability Merging (3 forecasters only)
+### 5.4 重试限制
 
-Only the three forecasting agents (RayDalio, Livermore, CathieWood) produce six-scenario probability tables. These are merged with weights:
+- 价格校验循环：最多重试2次，之后需要人工介入
+- 覆盖校验循环：最多重试2次，之后需要人工介入
+- 整体工作流：如果两个校验循环都耗尽重试次数，保存报告并标注"INCOMPLETE"水印，列出具体失败项
 
-| Agent | Default Weight | Rationale |
+---
+
+## 6. SOLO Agent 协调规则
+
+### 6.1 价格交叉验证
+
+当从四个智能体收集同一标的的价格时：
+
+1. **全部一致**（偏差在1%以内）→ 取中位数
+2. **一个偏离**（其余在1%以内一致）→ 取多数共识值；丢弃离群值
+3. **二对二分歧** → 取该市场最权威的 MCP 数据源对应的智能体价格：
+   - A股价格：优先 china-stock-mcp 或 akshare-one-mcp
+   - 港股价格：优先 market-data-fetcher 或 akshare-one-mcp
+   - 美股价格：优先 financekit 或 market-data-fetcher
+4. **全部不一致**（价差 > 2%）→ SOLO Agent 必须通过 WebSearch 验证后再选择
+5. **所有智能体均缺失价格** → SOLO Agent 必须通过 WebSearch 搜索；仍不可用则标记为"数据不可用"
+
+所有保存到 `reference_prices.json` 的价格必须保留三位小数（如 `4113.000`）。
+
+### 6.2 观点合并
+
+当四个智能体（3个走势预测 + 1个估值锚定 + SOLO）对同一标的给出输出时：
+
+#### 步骤1：概率合并（仅3个走势预测智能体）
+
+只有三个走势预测智能体（RayDalio、Livermore、CathieWood）产出六情景概率表。按以下权重合并：
+
+| 智能体 | 默认权重 | 理由 |
 |---|---|---|
-| RayDalio | 1.25 | Macro framework is the top-down constraint |
-| Livermore | 1.0 | Equal weight for market-technical perspective |
-| CathieWood | 1.0 | Equal weight for innovation perspective |
+| RayDalio | 1.25 | 宏观框架是自上而下的约束 |
+| Livermore | 1.0 | 市场-技术视角等权 |
+| CathieWood | 1.0 | 创新视角等权 |
 
-Weights are applied to each agent's six-scenario probabilities, then normalized to sum to 100%.
+权重应用于各智能体的六情景概率，然后归一化使总和为100%。
 
-SOLO Agent adds its own supplementary view (weight 0.75) after reviewing all outputs.
+SOLO Agent 在审阅所有输出后，加入自身辅助观点（权重0.75）。
 
-#### Step 2: Valuation Constraint Application (Buffett)
+#### 步骤2：估值约束应用（Buffett）
 
-Buffett's valuation anchor is applied as a **boundary constraint** on the merged probability table from Step 1:
+Buffett 的估值锚定作为**边界约束**应用于步骤1合并后的概率表：
 
-1. **Ceiling enforcement**: Any bullish scenario (①③⑤) price range upper bound MUST NOT exceed Buffett's valuation ceiling. If it does, truncate to the ceiling price.
-2. **Floor enforcement**: Any bearish scenario (②④⑥) price range lower bound MUST NOT fall below Buffett's valuation floor. If it does, truncate to the floor price.
-3. **Deviation signal override**: If Buffett's deviation signal is 🔴 (strong compression risk), bullish direction total probability MUST NOT exceed 55%. If 🟢 (strong repair signal), bearish direction total probability MUST NOT exceed 55%.
-4. **Mean-reversion adjustment**: If Buffett's mean-reversion probability is ≥ 60%, the direction of mean reversion gets a +5% probability boost (taken from the opposite direction).
+1. **天花板执行**：任何偏强方向情景（①③⑤）的价格区间上界不得超过 Buffett 的估值天花板。若超过，截断至天花板价格。
+2. **地板执行**：任何偏弱方向情景（②④⑥）的价格区间下界不得低于 Buffett 的估值地板。若低于，截断至地板价格。
+3. **偏离度信号覆盖**：若 Buffett 的偏离度信号为🔴（强烈压缩风险），偏强方向总概率不得超过55%。若为🟢（强烈修复信号），偏弱方向总概率不得超过55%。
+4. **均值回归调整**：若 Buffett 的均值回归概率 ≥ 60%，均值回归方向获得+5%概率加成（从反方向扣除）。
 
-#### Step 3: Directional Consensus
+#### 步骤3：方向共识
 
-After Steps 1-2, determine directional consensus among the 3 forecasters + SOLO:
+步骤1-2完成后，在3个走势预测智能体 + SOLO 之间确定方向共识：
 
-1. **Directional consensus** (≥3 agents agree on direction) → final direction follows consensus
-2. **2 vs 2 split** → final direction follows the side with Buffett's deviation signal support; confidence MUST be downgraded one level (🟢→🟡, 🟡→🟠)
-3. **No clear majority** → final direction = net weighted direction; confidence = 🟠 Low
+1. **方向共识**（≥3个智能体方向一致）→ 最终方向跟随共识
+2. **二对二分歧** → 最终方向跟随 Buffett 偏离度信号支持的一方；置信度必须降一级（🟢→🟡，🟡→🟠）
+3. **无明确多数** → 最终方向 = 加权净方向；置信度 = 🟠低置信
 
-### 6.3 Confidence Aggregation
+### 6.3 置信度聚合
 
-When three forecasting analysts give different confidence levels for the same target (Buffett does not produce confidence levels — his deviation signal serves as a valuation constraint):
+当三个走势预测智能体对同一标的给出不同置信度时（Buffett 不产出置信度——他的偏离度信号作为估值约束）：
 
-| Agent Confidence Distribution | Final Confidence | Rationale |
+| 智能体置信度分布 | 最终置信度 | 理由 |
 |---|---|---|
-| All 🟢 or mix of 🟢+🟡 (no 🟠) | 🟢 High | Strong agreement |
-| Mix including 🟠 but majority 🟢/🟡 | 🟡 Medium | Some disagreement exists |
-| ≥2 agents 🟠 | 🟠 Low | Significant disagreement or uncertainty |
-| Directional disagreement > 25% | 🟠 Low | Per report_generation_rules.md |
+| 全部🟢或🟢+🟡混合（无🟠） | 🟢高置信 | 高度一致 |
+| 包含🟠但多数为🟢/🟡 | 🟡中置信 | 存在一定分歧 |
+| ≥2个智能体🟠 | 🟠低置信 | 分歧较大或不确定性高 |
+| 方向分歧 > 25% | 🟠低置信 | 依据 report_generation_rules.md |
 
-**Buffett's deviation signal impact on confidence**:
-- If Buffett's deviation signal is 🔴 or 🟢 (strong signal), and it aligns with the forecasting majority → confidence UPGRADE one level (🟡→🟢, 🟠→🟡)
-- If Buffett's deviation signal contradicts the forecasting majority → confidence DOWNGRADE one level (🟢→🟡, 🟡→🟠)
+**Buffett 偏离度信号对置信度的影响**：
+- 若 Buffett 的偏离度信号为🔴或🟢（强信号），且与走势预测多数方向一致 → 置信度升级一级（🟡→🟢，🟠→🟡）
+- 若 Buffett 的偏离度信号与走势预测多数方向矛盾 → 置信度降级一级（🟢→🟡，🟡→🟠）
 
-The one-sentence confidence rationale MUST reflect the **specific tension** for that target (e.g., "7-month decline confirms bearish but extreme low valuation + southbound inflow creates tug-of-war"), NOT generic templates.
+一句话置信度理由必须体现该标的的**核心矛盾**（如"连跌7月确认偏弱但估值极低+南向流入形成拉锯"），禁止使用泛化模板。
 
-### 6.4 Report Assembly Order
+### 6.4 报告组装顺序
 
-SOLO Agent assembles the final report in this order:
+SOLO Agent 按以下顺序组装最终报告：
 
-1. **风险前置声明** (Risk Disclaimer)
-2. **宏观环境与市场基线** — sourced from RayDalio's macro diagnosis
-3. **A股走势预判** — per target, with five-agent views and merged scenario table
-4. **港股走势预判** — same format
-5. **美股走势预判** — same format
-6. Each target section contains:
-   - `**当前价格**：XXX.XXX` (from reference_prices.json, source NOT displayed)
-   - Five-agent core opinion table
-   - Merged six-scenario probability table
+1. **风险前置声明**
+2. **宏观环境与市场基线** — 来源于 RayDalio 的宏观诊断
+3. **A股走势预判** — 每个标的含五智能体观点和合并情景表
+4. **港股走势预判** — 同上格式
+5. **美股走势预判** — 同上格式
+6. 每个标的段落包含：
+   - `**当前价格**：XXX.XXX`（来源于 reference_prices.json，不显示来源）
+   - 五智能体核心观点表
+   - 合并后的六情景概率表
    - `**偏强方向合计XX% vs 偏弱方向合计YY%** | {🟢/🟡/🟠}{高/中/低}置信`
-   - `> {one-sentence confidence rationale}`
-7. **综合研判与策略建议** — MANDATORY closing section:
-   - Five-agent consensus/divergence table
-   - Selected targets (bullish consensus + bearish warnings)
-   - Position sizing, asset allocation, catalyst monitoring, stop-loss discipline
-   - Scenario-based response plans
-8. **免责声明** — MANDATORY footer
-
-**⚠️ Reports missing sections 7-8 are TRUNCATED and will fail `structure_checker.py`.**
+   - `> {一句话置信度理由}`
 
 ---
 
-## 7. Data Flow
+## 7. 数据流
 
 ```
-MCP Servers / WebSearch
+MCP 服务器 / WebSearch
         │
         ▼
 ┌──────────────────────────────────────────┐
-│  Phase 1: RayDalio                        │
-│  - Diagnoses macro machine state          │
-│  - Outputs four-environment matrix        │
-│  - Outputs per-target latest price        │
+│  阶段1：RayDalio                           │
+│  - 诊断经济机器状态                         │
+│  - 输出四环境概率矩阵                       │
+│  - 输出每个标的的最新价格                    │
 └──────────────────┬───────────────────────┘
-                   │ macro framework (constraint)
+                   │ 宏观框架（约束）
                    ▼
 ┌──────────────────────────────────────────┐
-│  Phase 2: Livermore / Buffett / CathieWood│
-│  - Each independently gathers data        │
-│  - Each outputs per-target analysis       │
-│  - Each outputs per-target latest price   │
-│  - Each outputs six-scenario table        │
+│  阶段2：Livermore / Buffett / CathieWood   │
+│  - 各自独立采集数据                         │
+│  - 各自输出每个标的的分析                    │
+│  - 各自输出每个标的的最新价格                │
+│  - 各自输出六情景表                         │
 └──────────────────┬───────────────────────┘
-                   │ all agent outputs
+                   │ 全部智能体输出
                    ▼
 ┌──────────────────────────────────────────┐
-│  Phase 3: SOLO Agent                      │
-│  3a. Cross-validate prices                │
-│  3b. Build reference_prices.json          │
-│  3c. Merge opinions (weighted)            │
-│  3d. Aggregate confidence levels          │
-│  3e. Assemble report (with closing sect.) │
-│  3f. Run structure_checker.py             │
-│  3g. Run price_checker.py                 │
-│  3h. Run targets_validator.py             │
-│  3i. If validation fails → retry (max 2x) │
+│  阶段3：SOLO Agent                         │
+│  3a. 交叉验证价格                           │
+│  3b. 构建 reference_prices.json            │
+│  3c. 合并观点（加权）                       │
+│  3d. 聚合置信度                             │
+│  3e. 组装报告                               │
+│  3f. 运行 price_checker.py                 │
+│  3g. 运行 targets_validator.py             │
+│  3h. 校验失败则重试（最多2次）               │
 └──────────────────┬───────────────────────┘
                    │
                    ▼
@@ -312,9 +292,9 @@ MCP Servers / WebSearch
 
 ---
 
-## 8. Boundary with Other Files
+## 8. 与其他文件的边界
 
-| This file (AGENTS.md) | CLAUDE.md | agents_info/*.md | .trae/rules/report_generation_rules.md |
+| 本文件（AGENTS.md） | CLAUDE.md | agents_info/*.md | .trae/rules/report_generation_rules.md |
 |---|---|---|---|
-| Agent relationships, orchestration, coordination | Project knowledge, tech stack, workflow overview | Individual agent prompts (role, philosophy, process, constraints) | Report format requirements and validation gates |
-| "How agents collaborate" | "What this project is" | "Who each agent is" | "What the output must look like" |
+| 智能体关系、编排、协调 | 项目知识、技术栈、工作流概述 | 各智能体的 prompt（角色、哲学、流程、约束） | 报告格式要求和校验门禁 |
+| "智能体之间如何协作" | "这个项目是什么" | "每个智能体是谁" | "输出必须长什么样" |
