@@ -4,6 +4,26 @@
 
 ***
 
+## [0.9.1](https://github.com/xhqing/MarketForecastingAgents/compare/v0.9.0...v0.9.1) - 2026-06-08
+
+### 新增
+
+- `CLAUDE_cn.md` 中文版项目指南，与 `CLAUDE.md` 保持同步
+- `.trae/skills/report-generator/SKILL.md` 校验逻辑优化
+
+### 变更
+
+- 更新 AGENTS.md、CLAUDE.md、README 等项目文档以反映最新架构
+- 修改 `price_checker.py` 价格校验逻辑
+- 更新 CathieWood 智能体提示词
+- 更新近期研报和 `reference_prices.json`
+
+### 移除
+
+- 删除 `report_examples/` 下过时的示例报告
+
+***
+
 ## [0.9.0](https://github.com/YOUR_USERNAME/MarketForecastingAgents/compare/v0.8.0...v0.9.0) - 2026-05-28
 
 ### 新增
