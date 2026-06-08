@@ -9,7 +9,7 @@ An AI-powered automated market research report generation system based on multi-
 - **Multi-Agent Collaboration**: Integrates four specialized investment agents — Livermore (trend following), Buffett (valuation anchoring), Cathie Wood (disruptive innovation), and Ray Dalio (macro cycles), each with unique analytical philosophies, providing multi-perspective market assessments.
 - **Full Market Coverage**: Supports A-shares (SSE/SZSE), Hong Kong stocks (HKEX), and US stocks (NYSE/NASDAQ), including indices, individual stocks, and ETFs.
 - **Real-time Data Integration**: Connects to multiple MCP (Model Context Protocol) servers for real-time quotes, financial statements, technical indicators, sector fund flows, and research report data.
-- **Automated Validation**: Built-in `targets_validator.py` ensures generated reports fully cover all configured targets with zero omissions; `price_checker.py` ensures all target prices are accurate and reasonable with zero pricing errors.
+- **Automated Validation**: Built-in `structure_checker.py` ensures report structure integrity, `targets_validator.py` ensures full coverage of all configured targets, and `price_checker.py` ensures all target prices are accurate and reasonable.
 - **Flexible Target Configuration**: All analysis targets are centrally managed through `targets.json`, allowing easy addition, removal, or modification at any time.
 
 ***
@@ -30,15 +30,14 @@ An AI-powered automated market research report generation system based on multi-
 
 | MCP Server                 | Functionality                                                  | Associated Agents                          |
 | ----------------------- | --------------------------------------------------- | ------------------------------ |
-| **market-data-fetcher** | Fetches index, stock, and ETF data (Longport / AKShare / Yahoo Finance) | Livermore, Buffett, CathieWood, RayDalio |
+| **market-data-fetcher** | Fetches index, stock, and ETF data (Longport / AKShare / Yahoo Finance) | Buffett, CathieWood, RayDalio |
 | **financekit**          | Stock quotes, company info, technical analysis, risk metrics, option chains                             | CathieWood                     |
 | **china-stock-mcp**     | A-share financial data, balance sheets, income statements, cash flow statements, shareholder information                        | Buffett                        |
 | **mcp-aktools**         | AKShare-based tools: stock indicators, sector fund flows, trading recommendations                     | Livermore                      |
 | **financemcp-dcths**    | Tonghuashun and East Money sector indices, constituent stocks, and daily quote data                              | Livermore                      |
-| **akshare-one-mcp**     | Historical data, real-time data, financial indicators (HTTP-based)                             | Livermore, Buffett, RayDalio   |
+| **akshare-one-mcp**     | Historical data, real-time data, financial indicators (HTTP-based)                             | Livermore, CathieWood, RayDalio |
 | **Time**                | Current time and timezone conversion                                           | All agents                          |
 | **FaXianBaoGao (Discover Reports)**  | Research report search and content retrieval                                           | All agents                          |
-| **tushareMcp**          | TuShare financial data API (HTTP-based)                           | Buffett                        |
 
 ### Workflow
 
@@ -96,7 +95,15 @@ An AI-powered automated market research report generation system based on multi-
                             |
                             v
 +------------------------------------------------------------------+
-|  Step 7: Validate Prices                                         |
+|  Step 7: Validate Structure (1st Gate)                            |
+|  SOLO Agent runs structure_checker.py                            |
+|  If exit code = 1 -> Report structure incomplete, needs supplement|
+|  If exit code = 0 -> Continue                                    |
++---------------------------+--------------------------------------+
+                            |
+                            v
++------------------------------------------------------------------+
+|  Step 8: Validate Prices (2nd Gate)                              |
 |  SOLO Agent runs price_checker.py                                |
 |  If exit code = 1 -> Return to Step 4 to fix price issues       |
 |  If exit code = 0 -> Continue                                    |
@@ -104,7 +111,7 @@ An AI-powered automated market research report generation system based on multi-
                             |
                             v
 +------------------------------------------------------------------+
-|  Step 8: Validate Coverage                                       |
+|  Step 9: Validate Coverage (3rd Gate)                            |
 |  SOLO Agent runs targets_validator.py                            |
 |  If exit code = 1 -> Return to Step 1 and re-execute            |
 |  If exit code = 0 -> Complete                                    |
@@ -121,23 +128,29 @@ MarketForecastingAgents
 |   +-- mcp.json.example       # MCP server configuration template
 |   +-- rules/
 |       +-- toolcallingrules.md          # Tool calling rules
-|       +-- report_generation_rules.md   # Report generation mandatory rules
+|   +-- skills/
+|       +-- report-generator/
+|           +-- SKILL.md                 # Report generation mandatory rules
 +-- agents_info/
 |   +-- Livermore_info.md      # Livermore agent prompt and instructions
 |   +-- Buffet_info.md         # Buffett agent prompt and instructions
 |   +-- CathieWood_info.md     # Cathie Wood agent prompt and instructions
 |   +-- RayDalio_info.md       # Ray Dalio agent prompt and instructions
+|   +-- SOLO_info.md           # SOLO coordinator prompt and instructions
 +-- reports/               # Generated reports
 |   +-- ...
-+-- report_examples/           # Static report templates for reference
-|   +-- standard_report_with_confidence.md  # Standard report with confidence indicators
-|   +-- early_format_report.md              # Early format reference
 +-- targets.json               # Target configuration (indices, stocks, ETFs)
++-- structure_checker.py       # Report structure validation script
 +-- targets_validator.py       # Report coverage validation script
 +-- price_checker.py           # Report price validation script
 +-- reference_prices.json      # Price validation reference prices (generated by SOLO Agent)
 +-- .gitignore
++-- VERSION                     # Version number
 +-- README.md                  # Project documentation
++-- README_cn.md               # Project documentation (Chinese)
++-- CHANGELOG.md               # Change log
++-- CONTRIBUTING.md            # Contribution guide
++-- CONTRIBUTING_cn.md         # Contribution guide (Chinese)
 +-- CLAUDE.md                  # Project guide
 ```
 
@@ -191,6 +204,31 @@ All analysis targets are centrally managed through the `targets.json` file in th
 
 ## Report Validation
 
+### Structure Validation (structure_checker.py)
+
+The `structure_checker.py` script validates the structural integrity of the report. It is the first of the three validation gates.
+
+#### Usage
+
+```bash
+python3 structure_checker.py <report.md>
+```
+
+#### Functionality
+
+1. Checks if the report contains all required sections (risk statement, macro environment, A/HK/US stock predictions, comprehensive analysis)
+2. Checks if each target section contains required elements (current price, five-agent opinions, six-scenario table, confidence line)
+3. Checks if the report has closing content (strategy recommendations, disclaimer)
+
+#### Exit Codes
+
+- `0` — Report structure is complete
+- `1` — Report structure is incomplete
+
+> **Note**: This script should be run before `price_checker.py` and `targets_validator.py`.
+
+***
+
 ### Coverage Validation (targets_validator.py)
 
 The `targets_validator.py` script validates whether the generated report fully covers all targets defined in `targets.json`.
@@ -198,7 +236,7 @@ The `targets_validator.py` script validates whether the generated report fully c
 #### Usage
 
 ```bash
-python targets_validator.py <report.md> [--targets <targets.json>]
+python3 targets_validator.py <report.md> [--targets <targets.json>]
 ```
 
 #### Functionality
@@ -221,7 +259,7 @@ The `price_checker.py` script validates whether the current price for each targe
 #### Usage
 
 ```bash
-python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference_prices.json>] [--deviation <percentage>]
+python3 price_checker.py <report.md> [--targets <targets.json>] [--ref <reference_prices.json>] [--deviation <percentage>]
 ```
 
 #### Functionality
@@ -262,7 +300,6 @@ python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference
    Edit `.trae/mcp.json` and replace the following placeholders:
    - `LONGPORT_APP_KEY`, `LONGPORT_APP_SECRET`, `LONGPORT_ACCESS_TOKEN` — Your Longport API credentials
    - `TARGETS_JSON_PATH` — Absolute path to `targets.json`
-   - `tushareMcp` URL — Replace `your_tushare_token_here` with your TuShare token
 2. **Configure targets**: Edit `targets.json` as needed to add or remove indices, stocks, and ETFs for analysis.
 3. **Set up agents**: Import the four agents into TRAE CN using the information in `agents_info/`:
    - Livermore: See `agents_info/Livermore_info.md` for the prompt

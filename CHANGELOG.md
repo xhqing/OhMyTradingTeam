@@ -98,8 +98,7 @@
 - 中文版 README（README\_cn.md）
 - `agents_info/` 目录：Livermore、Buffett、CathieWood 三个智能体的完整提示词
 - 六情景走势预判框架（震荡偏强/偏弱、震荡上行/下行、直接上行/下行）
-- 置信度分级体系（🟢高置信/🟡中置信/🟠低置信）
-- `report_examples/` 示例报告
+- 置信度分级体系（🟢高置信/🟡中置信/🔴低置信）
 
 ***
 

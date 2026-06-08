@@ -9,7 +9,7 @@
 - **多智能体协作**：整合四位专业投资智能体——Livermore（趋势跟踪）、Buffett（估值锚定）、Cathie Wood（颠覆式创新）、Ray Dalio（宏观周期），各自拥有独特的分析哲学，提供多视角市场评估。
 - **全市场覆盖**：支持 A 股（上交所/深交所）、港股（港交所）、美股（纽交所/纳斯达克），包括指数、个股和 ETF。
 - **实时数据集成**：连接多个 MCP（模型上下文协议）服务器，获取实时行情、财务报表、技术指标、板块资金流向和研报数据。
-- **自动化校验**：内置 `targets_validator.py` 确保生成的研报完整覆盖所有配置标的，零遗漏，`price_checker.py` 确保所有标的价格准确且合理，零价格错误。
+- **自动化校验**：内置 `structure_checker.py` 确保报告结构完整、`targets_validator.py` 确保完整覆盖所有配置标的、`price_checker.py` 确保所有标的价格准确且合理。
 - **灵活的标的配置**：所有分析标的通过 `targets.json` 统一管理，可随时增删改。
 
 ***
@@ -30,15 +30,14 @@
 
 | MCP 服务器                 | 功能                                                  | 关联智能体                          |
 | ----------------------- | --------------------------------------------------- | ------------------------------ |
-| **market-data-fetcher** | 获取指数、股票和 ETF 数据（Longport / AKShare / Yahoo Finance） | Livermore, Buffett, CathieWood, RayDalio |
+| **market-data-fetcher** | 获取指数、股票和 ETF 数据（Longport / AKShare / Yahoo Finance） | Buffett, CathieWood, RayDalio |
 | **financekit**          | 股票报价、公司信息、技术分析、风险指标、期权链                             | CathieWood                     |
 | **china-stock-mcp**     | A 股财务数据、资产负债表、利润表、现金流量表、股东信息                        | Buffett                        |
 | **mcp-aktools**         | 基于 AKShare 的工具：股票指标、板块资金流向、交易建议                     | Livermore                      |
 | **financemcp-dcths**    | 同花顺和东方财富板块指数、成分股和日行情数据                              | Livermore                      |
-| **akshare-one-mcp**     | 历史数据、实时数据、财务指标（基于 HTTP）                             | Livermore, Buffett, RayDalio   |
+| **akshare-one-mcp**     | 历史数据、实时数据、财务指标（基于 HTTP）                             | Livermore, CathieWood, RayDalio |
 | **Time**                | 当前时间和时区转换                                           | 所有智能体                          |
 | **FaXianBaoGao（发现报告）**  | 研报搜索和内容获取                                           | 所有智能体                          |
-| **tushareMcp**          | TuShare 金融数据 API（基于 HTTP）                           | Buffett                        |
 
 ### 工作流程
 
@@ -92,7 +91,15 @@
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  步骤 7：校验价格                                                 │
+│  步骤 7：校验结构完整性（第一道门禁）                                │
+│  SOLO Agent 运行 structure_checker.py                            │
+│  若退出码 = 1 → 报告结构不完整，需补充                              │
+│  若退出码 = 0 → 继续                                              │
+└──────────────────────────┬───────────────────────────────────────┘
+                           │
+                           ▼
+┌──────────────────────────────────────────────────────────────────┐
+│  步骤 8：校验价格（第二道门禁）                                     │
 │  SOLO Agent 运行 price_checker.py                                │
 │  若退出码 = 1 → 返回步骤 4 修正价格                                │
 │  若退出码 = 0 → 继续                                              │
@@ -100,7 +107,7 @@
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  步骤 8：校验覆盖率                                               │
+│  步骤 9：校验覆盖率（第三道门禁）                                   │
 │  SOLO Agent 运行 targets_validator.py                            │
 │  若退出码 = 1 → 返回步骤 1 重新执行                               │
 │  若退出码 = 0 → 完成 ✓                                            │
@@ -117,24 +124,30 @@ MarketForecastingAgents
 │   ├── mcp.json.example       # MCP 服务器配置模板
 │   └── rules/
 │       ├── toolcallingrules.md          # 工具调用规则
-│       ├── report_generation_rules.md   # 研报生成强制规则
+│   └── skills/
+│       └── report-generator/
+│           └── SKILL.md              # 研报生成强制规则
 ├── agents_info/
 │   ├── Livermore_info.md      # Livermore 智能体提示词和指令
 │   ├── Buffet_info.md         # Buffett 智能体提示词和指令
 │   ├── CathieWood_info.md     # Cathie Wood 智能体提示词和指令
-│   └── RayDalio_info.md       # Ray Dalio 智能体提示词和指令
+│   ├── RayDalio_info.md       # Ray Dalio 智能体提示词和指令
+│   └── SOLO_info.md           # SOLO 协调者提示词和指令
 ├── reports/               # 生成的研报
 │   ├── 全市场走势预判_20260523_200641_半年.md  # 最新全市场走势预判报告
 │   └── ...
-├── report_examples/           # 静态研报模板供参考
-│   ├── standard_report_with_confidence.md  # 含置信度标识的标准报告
-│   └── early_format_report.md              # 早期格式参考
 ├── targets.json               # 标的配置（指数、个股、ETF）
+├── structure_checker.py       # 研报结构完整性校验脚本
 ├── targets_validator.py       # 研报覆盖率校验脚本
 ├── price_checker.py           # 研报价格校验脚本
 ├── reference_prices.json      # 价格校验参考价格（由 SOLO Agent 生成）
 ├── .gitignore
+├── VERSION                     # 版本号
 ├── README.md                  # 项目说明文档
+├── README_cn.md               # 项目说明文档（中文）
+├── CHANGELOG.md               # 变更日志
+├── CONTRIBUTING.md            # 贡献指南
+├── CONTRIBUTING_cn.md         # 贡献指南（中文）
 ├── CLAUDE.md                  # 项目指南
 ```
 
@@ -188,6 +201,31 @@ MarketForecastingAgents
 
 ## 研报校验
 
+### 结构完整性校验（structure_checker.py）
+
+`structure_checker.py` 脚本用于校验研报的结构完整性，是三道校验门禁中的第一道。
+
+#### 用法
+
+```bash
+python3 structure_checker.py <report.md>
+```
+
+#### 功能说明
+
+1. 检查研报是否包含所有必需章节（风险声明、宏观环境、A股/港股/美股预判、综合研判）
+2. 检查每个标的章节是否包含必需元素（当前价格、五智能体观点、六情景表、置信度行）
+3. 检查报告是否有收尾内容（策略建议、免责声明）
+
+#### 退出码
+
+- `0` — 报告结构完整
+- `1` — 报告结构不完整
+
+> **注意**：此脚本应在 `price_checker.py` 和 `targets_validator.py` 之前运行。
+
+***
+
 ### 覆盖率校验（targets_validator.py）
 
 `targets_validator.py` 脚本用于校验生成的研报是否完整覆盖 `targets.json` 中定义的所有标的。
@@ -195,7 +233,7 @@ MarketForecastingAgents
 #### 用法
 
 ```bash
-python targets_validator.py <report.md> [--targets <targets.json>]
+python3 targets_validator.py <report.md> [--targets <targets.json>]
 ```
 
 #### 功能说明
@@ -218,7 +256,7 @@ python targets_validator.py <report.md> [--targets <targets.json>]
 #### 用法
 
 ```bash
-python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference_prices.json>] [--deviation <百分比>]
+python3 price_checker.py <report.md> [--targets <targets.json>] [--ref <reference_prices.json>] [--deviation <百分比>]
 ```
 
 #### 功能说明
@@ -259,7 +297,6 @@ python price_checker.py <report.md> [--targets <targets.json>] [--ref <reference
    编辑 `.trae/mcp.json`，替换以下占位符：
    - `LONGPORT_APP_KEY`、`LONGPORT_APP_SECRET`、`LONGPORT_ACCESS_TOKEN` — 你的 Longport API 凭证
    - `TARGETS_JSON_PATH` — `targets.json` 的绝对路径
-   - `tushareMcp` URL — 将 `your_tushare_token_here` 替换为你的 TuShare token
 2. **配置标的**：根据需要编辑 `targets.json`，增删需要分析的指数、股票和 ETF。
 3. **设置智能体**：使用 `agents_info/` 中的信息将四个智能体导入 TRAE CN：
    - Livermore：参见 `agents_info/Livermore_info.md` 获取提示词
