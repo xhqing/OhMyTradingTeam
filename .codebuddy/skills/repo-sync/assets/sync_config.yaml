@@ -1,0 +1,19 @@
+# ============================================================
+# Repository Sync 配置文件
+# 用于配置 Public 和 Private 仓库的同步规则
+# ============================================================
+
+# Public 仓库的本地路径
+public_dir: /Users/xhq/Documents/Projects/OhMyTradingTeam
+
+# Private 仓库的本地路径
+private_dir: /Users/xhq/Documents/Projects/OhMyTradingTeam-Pv
+
+# private_only_files 中的文件只会存在于 Private 仓库中
+# 当同步方向为 Private → Public 时，这些文件会被排除
+# 支持 glob 模式匹配（如 "*.secret"、"config/private.*"）
+private_only_files:
+  - .env
+  - secrets.yml
+  - credentials/
+  - internal-notes.md

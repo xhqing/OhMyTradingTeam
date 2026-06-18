@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """
 price_checker.py — 校验研报中每个标的的当前价格是否合理
 
