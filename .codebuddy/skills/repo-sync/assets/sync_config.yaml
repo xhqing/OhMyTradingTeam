@@ -9,11 +9,14 @@ public_dir: /Users/xhq/Documents/Projects/OhMyTradingTeam
 # Private 仓库的本地路径
 private_dir: /Users/xhq/Documents/Projects/OhMyTradingTeam-Pv
 
+# 远程仓库配置（用于 --push 推送同步）
+public_remote: origin
+private_remote: origin
+public_branch: main
+private_branch: main
+
 # private_only_files 中的文件只会存在于 Private 仓库中
 # 当同步方向为 Private → Public 时，这些文件会被排除
 # 支持 glob 模式匹配（如 "*.secret"、"config/private.*"）
 private_only_files:
-  - .env
-  - secrets.yml
-  - credentials/
-  - internal-notes.md
+  - private/

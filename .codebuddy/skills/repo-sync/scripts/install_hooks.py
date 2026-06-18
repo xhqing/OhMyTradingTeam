@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-为 Public 和 Private 仓库安装 post-commit 钩子，实现提交后自动同步。
+为 Public 和 Private 仓库安装 pre-push 钩子，实现 push 前自动同步并推送远程仓库。
 """
 
 import argparse
@@ -16,7 +16,7 @@ except ImportError:
     sys.exit(1)
 
 
-HOOK_TEMPLATE_NAME = "post-commit"
+HOOK_TEMPLATE_NAME = "pre-push"
 
 
 def load_config(config_path):
@@ -47,7 +47,7 @@ def load_config(config_path):
 
 
 def install_hook(repo_path, scripts_dir, config_path):
-    """将 post-commit 钩子安装到指定仓库。"""
+    """将 pre-push 钩子安装到指定仓库。"""
     repo = Path(repo_path).resolve()
     git_dir = repo / ".git"
     if not git_dir.is_dir():
@@ -78,12 +78,18 @@ def install_hook(repo_path, scripts_dir, config_path):
     current_mode = hook_path.stat().st_mode
     hook_path.chmod(current_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
-    print(f"[OK] 已安装 post-commit 钩子: {hook_path}")
+    print(f"[OK] 已安装 pre-push 钩子: {hook_path}")
+
+    # 移除旧的 post-commit 钩子（如果存在）
+    old_hook_path = hooks_dir / "post-commit"
+    if old_hook_path.exists():
+        old_hook_path.unlink()
+        print(f"[OK] 已移除旧的 post-commit 钩子: {old_hook_path}")
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="为 Public 和 Private 仓库安装 post-commit 同步钩子"
+        description="为 Public 和 Private 仓库安装 pre-push 同步钩子（push 前自动同步并推送）"
     )
     parser.add_argument(
         "-c", "--config",
@@ -109,11 +115,11 @@ def main():
     print(f"[INFO] Public  仓库: {public_dir}")
     print(f"[INFO] Private 仓库: {private_dir}")
 
-    print("\n[STEP 1] 安装 post-commit 钩子...")
+    print("\n[STEP 1] 安装 pre-push 钩子...")
     install_hook(public_dir, scripts_dir, config_path)
     install_hook(private_dir, scripts_dir, config_path)
 
-    print("\n[DONE] 安装完成。此后在任一仓库提交成功后都会自动触发同步。")
+    print("\n[DONE] 安装完成。此后在任一仓库执行 git push 前都会自动触发同步并推送两个仓库。")
 
 
 if __name__ == "__main__":

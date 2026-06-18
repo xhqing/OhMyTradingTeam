@@ -1,0 +1,17 @@
+#!/bin/sh
+# Pre-push hook for repo-sync
+# 此钩子由 install_hooks.py 自动生成并安装到 Public/Private 仓库的 .git/hooks/pre-push
+# 在 git push 执行前运行，先同步本地 Public/Private 仓库，再推送两个仓库到远程。
+
+REPO_SYNC_SCRIPTS_DIR="__REPO_SYNC_SCRIPTS_DIR__"
+REPO_SYNC_CONFIG_PATH="__REPO_SYNC_CONFIG_PATH__"
+
+echo "[repo-sync] push 前自动同步并推送远程..."
+
+if [ -n "$REPO_SYNC_CONFIG_PATH" ]; then
+    python3 "${REPO_SYNC_SCRIPTS_DIR}/sync_repos.py" -c "${REPO_SYNC_CONFIG_PATH}" --push
+else
+    python3 "${REPO_SYNC_SCRIPTS_DIR}/sync_repos.py" --push
+fi
+
+exit 0

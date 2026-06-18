@@ -5,6 +5,10 @@
 ```yaml
 public_dir: <Public 仓库本地路径>
 private_dir: <Private 仓库本地路径>
+public_remote: <Public 远程仓库名称或URL>
+private_remote: <Private 远程仓库名称或URL>
+public_branch: <Public 分支名>
+private_branch: <Private 分支名>
 private_only_files:
   - <文件名或glob模式>
 ```
@@ -15,6 +19,10 @@ private_only_files:
 |------|------|------|
 | `public_dir` | ✅ | Public 仓库的本地绝对路径（或相对路径） |
 | `private_dir` | ✅ | Private 仓库的本地绝对路径（或相对路径） |
+| `public_remote` | ❌ | Public 远程仓库名称，默认 `origin`（用于 `--push`） |
+| `private_remote` | ❌ | Private 远程仓库名称，默认 `origin`（用于 `--push`） |
+| `public_branch` | ❌ | Public 推送分支，默认 `main`（用于 `--push`） |
+| `private_branch` | ❌ | Private 推送分支，默认 `main`（用于 `--push`） |
 | `private_only_files` | ❌ | 仅在 Private 仓库保留的文件列表，Private→Public 同步时会排除 |
 
 ## 同步规则

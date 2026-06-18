@@ -2,7 +2,7 @@
 """
 Repository Sync Script
 双向同步 Public 和 Private 仓库，以最新 Git 提交的仓库为源进行同步。
-还支持通过 -d 参数手动指定同步方向。
+支持通过 -d 参数手动指定同步方向，并支持 --push 将同步后的变更推送到远程仓库。
 """
 
 import os
@@ -20,11 +20,14 @@ except ImportError:
     sys.exit(1)
 
 
-def run_git(repo_path, *args):
+def run_git(repo_path, *args, env=None):
     """在指定仓库路径执行 git 命令，返回 (returncode, stdout, stderr)。"""
+    run_env = os.environ.copy()
+    if env:
+        run_env.update(env)
     result = subprocess.run(
         ["git", "-C", str(repo_path)] + list(args),
-        capture_output=True, text=True
+        capture_output=True, text=True, env=run_env
     )
     return result.returncode, result.stdout.strip(), result.stderr.strip()
 
@@ -42,6 +45,51 @@ def is_git_repo(repo_path):
     """检查目录是否是一个 Git 仓库（包含 .git 目录或文件）。"""
     git_dir = Path(repo_path) / ".git"
     return git_dir.exists()
+
+
+def has_commits(repo_path):
+    """检查 Git 仓库是否已有提交记录。"""
+    code, _, _ = run_git(repo_path, "log", "-1", "--oneline")
+    return code == 0
+
+
+def init_git_repo(repo_path):
+    """将目录初始化为 Git 仓库。"""
+    print(f"  [INFO] 初始化 Git 仓库: {repo_path}")
+    code, _, stderr = run_git(repo_path, "init")
+    if code != 0:
+        print(f"  [ERROR] git init 失败: {repo_path}\n{stderr}")
+        sys.exit(1)
+
+
+def create_initial_commit(repo_path, message="init: auto-initialized by repo-sync"):
+    """在指定仓库创建初始提交；如果没有可提交文件则创建空提交。"""
+    print(f"  [INFO] 创建初始提交: {repo_path}")
+    # 使用默认 author/committer，避免依赖全局 git config
+    env = {
+        "GIT_AUTHOR_NAME": "repo-sync",
+        "GIT_AUTHOR_EMAIL": "repo-sync@local",
+        "GIT_COMMITTER_NAME": "repo-sync",
+        "GIT_COMMITTER_EMAIL": "repo-sync@local",
+    }
+
+    code, _, stderr = run_git(repo_path, "add", "-A")
+    if code != 0:
+        print(f"  [ERROR] git add 失败: {repo_path}\n{stderr}")
+        sys.exit(1)
+
+    # 检查是否有已暂存的变更
+    code, _, _ = run_git(repo_path, "diff", "--cached", "--quiet")
+    if code == 0:
+        # 没有可提交内容，创建空提交
+        code, _, stderr = run_git(repo_path, "commit", "--allow-empty", "-m", message, env=env)
+    else:
+        code, _, stderr = run_git(repo_path, "commit", "-m", message, env=env)
+
+    if code != 0:
+        print(f"  [ERROR] 初始提交失败: {repo_path}\n{stderr}")
+        sys.exit(1)
+    print(f"  [OK] 初始提交完成")
 
 
 def is_repo_clean(repo_path):
@@ -87,6 +135,24 @@ def get_head_hash(repo_path):
         print(f"[ERROR] 获取 HEAD 失败: {repo_path}\n{stderr}")
         sys.exit(1)
     return stdout
+
+
+def push_repo(repo_path, remote, branch):
+    """将指定仓库推送到远程分支。非 Git 目录会自动初始化，无提交时会自动创建初始提交。"""
+    if not is_git_repo(repo_path):
+        init_git_repo(repo_path)
+
+    if not has_commits(repo_path):
+        create_initial_commit(repo_path)
+
+    print(f"  推送 {repo_path} -> {remote}/{branch} ...")
+    code, stdout, stderr = run_git(repo_path, "push", remote, branch)
+    if code != 0:
+        print(f"  [ERROR] 推送失败: {repo_path}\n{stderr}")
+        sys.exit(1)
+    if stdout:
+        print(f"  {stdout}")
+    print(f"  [OK] 推送成功")
 
 
 def get_actual_diff_files(source_repo, target_repo, exclude_files=None):
@@ -326,6 +392,11 @@ def main():
         action="store_true",
         help="强制同步，跳过差异安全检查"
     )
+    parser.add_argument(
+        "--push",
+        action="store_true",
+        help="本地同步完成后，将 Public 和 Private 仓库推送到各自的远程仓库"
+    )
 
     args = parser.parse_args()
 
@@ -342,6 +413,11 @@ def main():
     public_dir = Path(config["public_dir"]).resolve()
     private_dir = Path(config["private_dir"]).resolve()
     private_only_files = config.get("private_only_files", [])
+
+    public_remote = config.get("public_remote", "origin")
+    private_remote = config.get("private_remote", "origin")
+    public_branch = config.get("public_branch", "main")
+    private_branch = config.get("private_branch", "main")
 
     public_is_git = is_git_repo(public_dir)
     private_is_git = is_git_repo(private_dir)
@@ -483,7 +559,14 @@ def main():
         else:
             print(f"  [OK] 目标仓库无变更（可能内容已一致）")
 
-    print("\n[DONE] 同步完成!")
+    print("\n[DONE] 本地同步完成!")
+
+    # Step 6: 推送到远程仓库
+    if args.push:
+        print("\n[STEP 6] 推送到远程仓库...")
+        push_repo(public_dir, public_remote, public_branch)
+        push_repo(private_dir, private_remote, private_branch)
+        print("\n[DONE] 远程同步完成!")
 
 
 if __name__ == "__main__":
