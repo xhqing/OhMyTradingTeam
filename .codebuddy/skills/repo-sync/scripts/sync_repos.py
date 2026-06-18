@@ -197,7 +197,7 @@ def sync_repos(source_dir, target_dir, exclude_files=None):
     rsync_cmd.append(f"{target}/")
 
     try:
-        result = subprocess.run(rsync_cmd, capture_output=True, text=True)
+        result = subprocess.run(rsync_cmd, capture_output=True, text=True, errors='replace')
         if result.returncode != 0:
             print(f"[ERROR] rsync 执行失败:\n{result.stderr}")
             sys.exit(1)
